@@ -5,14 +5,18 @@
 - Volumes modestes (quelques centaines d'articles) : on relit IndexedDB à chaque écran, sans cache global.
 - Le texte des factures est en français ; les fiches Fragrantica en anglais ou en français.
 
-## Jalons
-1. Coquille PWA — fait
-2. Données et garde-robe — fait
-3. Import des factures (pdf.js, texte collé, parseur, revue, doublons, historique, OCR) — fait
-4. Parfums (fiches, notes, Fragrantica, niveau, coûts) — fait
-5. Tenues et journal — fait
-6. Bilan et sauvegarde — fait
-7. Finitions (états vides, accessibilité, docs, relecture) — fait
+## Jalons (tous faits)
+1. Coquille PWA — vérifié : servie sous `/garde-robe/`, rechargement hors ligne (tests/fumee.mjs).
+2. Données et garde-robe — vérifié : un article avec photo survit au rechargement.
+3. Import des factures — vérifié : 28 tests `node --test tests/` ; OCR Tesseract testé dans Chromium sur une capture générée (≈ 2 s sur PC).
+4. Parfums — vérifié : tests Fragrantica et calculs (0,13 €/spray, 97 % après 10 ports).
+5. Tenues et journal — vérifié : porter une tenue avec parfum fait passer le niveau à 99,7 %.
+6. Bilan et sauvegarde — vérifié : export, « Tout effacer », import « Tout remplacer » redonnent les mêmes comptes.
+7. Finitions — docs, mode sombre, états vides, relecture.
+
+## Reste à faire
+- Test réel sur iPhone XR (checklist ci-dessous et section 10 du cahier des charges).
+- Corriger les libellés français de Fragrantica après un premier essai réel.
 
 ## Décisions
 - **Branche Git** : l'environnement impose de travailler sur `claude/beautiful-wozniak-5opews` ; la fusion vers `main` se fait en une étape (voir GUIDE.md).
@@ -38,6 +42,9 @@
 - **Contrôle de cohérence** : `ecart = total − (sommeLignes + frais)`, où `frais` = livraison, frais de
   port, protection acheteurs. Évite un faux écart sur les factures Vinted.
 - **Séparateur de milliers avec espace** (« 1 234,56 ») non géré : trop ambigu avec une colonne quantité.
+- **Niveau affiché avec une décimale** (99,7 %) : sinon la baisse après un port (0,3 %) serait invisible.
+- **Bandeaux** (installation, mise à jour) en bas, au-dessus des onglets, pour ne pas masquer les en-têtes.
+- **Taille de l'app** : 1,9 Mo servis au démarrage (dont pdf.js 1,6 Mo), hors OCR.
 - **Test de fumée** : WebKit n'est pas installé dans l'environnement ; `tests/fumee.mjs` tourne avec
   Chromium à la taille d'un iPhone XR. Le test réel sur iPhone reste la checklist de la section 10.
 

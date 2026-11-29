@@ -628,7 +628,7 @@ function creerBrouillon(texteNom, ligneSource, attrs, montants, q, enseigne) {
   const incertain = [];
   const simple = simplifier(texteNom);
   const valeurs = montants.map((m) => m.valeur).filter((v) => v >= 0);
-  let quantite = q.quantite || attrs.quantite || 1;
+  const quantite = q.quantite || attrs.quantite || 1;
   let prix = null;
   if (valeurs.length) {
     const dernierMontant = valeurs[valeurs.length - 1];
@@ -639,8 +639,7 @@ function creerBrouillon(texteNom, ligneSource, attrs, montants, q, enseigne) {
 
   // Parfum ?
   if (MOTS_PARFUM.test(simple)) {
-    const { attrs: a2, reste } = extraireAttributs(texteNom);
-    void a2;
+    const { reste } = extraireAttributs(texteNom);
     const p = analyserParfum(reste);
     return {
       type: 'parfum',
@@ -695,7 +694,6 @@ function creerBrouillon(texteNom, ligneSource, attrs, montants, q, enseigne) {
   let nom = enPhrase(nomTexte.replace(/\s+-\s+/g, ' ')) || enPhrase(texteNom);
   if (q.lot) nom = `${nom} (lot de ${q.lot})`;
 
-  let qte = quantite;
   return {
     type: 'vetement',
     nom,
@@ -704,7 +702,7 @@ function creerBrouillon(texteNom, ligneSource, attrs, montants, q, enseigne) {
     couleur,
     taille,
     prix,
-    quantite: qte,
+    quantite,
     ligneSource,
     incertain,
     ...(tous.reference ? { reference: tous.reference } : {}),
@@ -984,9 +982,7 @@ export function analyserFicheParfum(texte, { marquesConnues = [] } = {}) {
   };
 
   // Description
-  let desc = LIBELLES_FICHE.descriptionEn.exec(joint);
-  let langue = 'en';
-  if (!desc) { desc = LIBELLES_FICHE.descriptionFr.exec(joint); langue = desc ? 'fr' : null; }
+  const desc = LIBELLES_FICHE.descriptionEn.exec(joint) || LIBELLES_FICHE.descriptionFr.exec(joint);
   if (desc) {
     resultat.marque = desc[1].trim();
     resultat.groupeOlfactif = desc[2].trim();
@@ -1106,7 +1102,6 @@ export function analyserFicheParfum(texte, { marquesConnues = [] } = {}) {
   resultat.famille = familleDepuisGroupe(resultat.groupeOlfactif);
   resultat.concentration = /\b(eau de parfum|eau de toilette|cologne|parfum|extrait|edp|edt|elixir)\b/i.test(resultat.nom) ? trouverConcentration(resultat.nom) : null;
   if (!desc) incertain.push('groupeOlfactif');
-  void langue;
 
   return { parfum: resultat, incertain: [...new Set(incertain)], ignorees };
 }

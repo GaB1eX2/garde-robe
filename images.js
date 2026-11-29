@@ -1,5 +1,6 @@
 // Images : redimensionnement, compression, vignettes, couleur dominante, affichage.
 import * as db from './db.js';
+import { COULEURS_HEX } from './format.js';
 
 const TAILLE_VIGNETTE = 300;
 const TAILLE_GRANDE = 1000;
@@ -202,8 +203,27 @@ async function imageDepuisPhoto(photoId) {
   try { return await chargerImage(new Blob([p.vignette], { type: p.mime })); } catch (e) { return null; }
 }
 
-function dessinerContenu(ctx, img, x, y, l, h) {
-  if (!img) return;
+// Sans photo : une pastille de la couleur de l'article et son nom
+function dessinerRemplacement(ctx, article, x, y, l, h) {
+  ctx.save();
+  const c = COULEURS_HEX[(article.couleurs || [])[0]];
+  const r = Math.min(l, h) * 0.28;
+  ctx.fillStyle = c && c.startsWith('#') ? c : '#9a9aa0';
+  ctx.strokeStyle = 'rgba(128,128,128,.5)';
+  ctx.beginPath();
+  ctx.arc(x + l / 2, y + h / 2 - 12, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#5b5b60';
+  ctx.font = '600 34px -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  const nom = article.nom.length > 22 ? article.nom.slice(0, 21) + '…' : article.nom;
+  ctx.fillText(nom, x + l / 2, Math.min(y + h - 8, y + h / 2 + r + 26), l - 10);
+  ctx.restore();
+}
+
+function dessinerContenu(ctx, img, x, y, l, h, article) {
+  if (!img) { if (article) dessinerRemplacement(ctx, article, x, y, l, h); return; }
   const e = Math.min(l / img.naturalWidth, h / img.naturalHeight);
   const w = img.naturalWidth * e;
   const hh = img.naturalHeight * e;
@@ -222,15 +242,15 @@ export async function composerVignette(pieces, fond = '#F2F2F7') {
   const img = async (a) => (a ? imageDepuisPhoto(a.photoId) : null);
   const [veste, haut, bas, chaussures] = await Promise.all([img(pieces.veste), img(pieces.haut), img(pieces.bas), img(pieces.chaussures)]);
   const acc = await Promise.all((pieces.accessoires || []).slice(0, 3).map(img));
-  const colonne = acc.some(Boolean) ? 440 : T;
+  const colonne = (pieces.accessoires || []).length ? 440 : T;
   // Haut (et veste à côté)
-  if (veste && haut) {
-    dessinerContenu(ctx, veste, 10, 10, colonne / 2 - 15, 250);
-    dessinerContenu(ctx, haut, colonne / 2 + 5, 10, colonne / 2 - 15, 250);
-  } else dessinerContenu(ctx, veste || haut, 10, 10, colonne - 20, 250);
-  dessinerContenu(ctx, bas, 10, 265, colonne - 20, 210);
-  dessinerContenu(ctx, chaussures, 10, 480, colonne - 20, 110);
-  acc.filter(Boolean).forEach((a, i) => dessinerContenu(ctx, a, colonne, 20 + i * 190, T - colonne - 10, 170));
+  if (pieces.veste && pieces.haut) {
+    dessinerContenu(ctx, veste, 10, 10, colonne / 2 - 15, 250, pieces.veste);
+    dessinerContenu(ctx, haut, colonne / 2 + 5, 10, colonne / 2 - 15, 250, pieces.haut);
+  } else dessinerContenu(ctx, veste || haut, 10, 10, colonne - 20, 250, pieces.veste || pieces.haut);
+  dessinerContenu(ctx, bas, 10, 265, colonne - 20, 210, pieces.bas);
+  dessinerContenu(ctx, chaussures, 10, 480, colonne - 20, 110, pieces.chaussures);
+  (pieces.accessoires || []).slice(0, 3).forEach((a, i) => dessinerContenu(ctx, acc[i], colonne, 20 + i * 190, T - colonne - 10, 170, a));
   const blob = await versBlob(canvas, 'image/jpeg', 0.8);
   return {
     id: db.nouvelId(),

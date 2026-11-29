@@ -83,7 +83,7 @@ export async function afficher(conteneur) {
     h('header', { class: 'entete' },
       h('a', { class: 'bouton-icone', href: '#/tenues', 'aria-label': 'Retour aux tenues' }, icone('retour')),
       h('h1', {}, 'Journal'),
-      h('button', { type: 'button', class: 'bouton principal', onclick: () => ouvrirEditeurPort({ date: aujourdhui, articleIds: [] }) }, 'Porté aujourd\'hui')),
+      boutonIcone('plus', 'Porté aujourd\'hui', () => ouvrirEditeurPort({ date: aujourdhui, articleIds: [] }), 'rond')),
     journal.length ? null : h('p', { class: 'aide' }, 'Note ici ce que tu portes : chaque port fait baisser le coût par port de tes vêtements et le niveau de tes parfums.'),
     calendrier, detail);
   dessinerCalendrier();
