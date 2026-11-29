@@ -1,0 +1,152 @@
+// Test de fumée dans un navigateur (Playwright), à la taille d'un iPhone XR.
+// Usage : node tests/fumee.mjs [dossier-captures]
+// Sert le dépôt sous /garde-robe/ (comme GitHub Pages) sur un port local, le temps du test.
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { join, extname, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+// Playwright est installé globalement : require le trouve depuis n'importe quel dossier
+const { chromium, webkit, devices } = createRequire(import.meta.url)('playwright');
+
+const racine = join(dirname(fileURLToPath(import.meta.url)), '..');
+const captures = process.argv[2] || null;
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.gz': 'application/gzip' };
+
+const serveur = http.createServer(async (req, res) => {
+  const chemin = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (!chemin.startsWith('/garde-robe/')) { res.writeHead(404); res.end(); return; }
+  let fichier = chemin.slice('/garde-robe/'.length) || 'index.html';
+  if (fichier.includes('..') || fichier.includes('/')) { res.writeHead(404); res.end(); return; }
+  try {
+    const contenu = await readFile(join(racine, fichier));
+    res.writeHead(200, { 'Content-Type': TYPES[extname(fichier)] || 'application/octet-stream' });
+    res.end(contenu);
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok));
+const base = `http://localhost:${serveur.address().port}/garde-robe/`;
+
+// WebKit si disponible, sinon Chromium
+let navigateur;
+let nom = 'webkit';
+try { navigateur = await webkit.launch(); } catch { nom = 'chromium'; navigateur = await chromium.launch(); }
+const appareil = { ...devices['iPhone XR'] };
+if (nom === 'chromium') { delete appareil.defaultBrowserType; appareil.deviceScaleFactor = 1; }
+const contexte = await navigateur.newContext({ ...appareil, locale: 'fr-FR' });
+const page = await contexte.newPage();
+const erreurs = [];
+page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); });
+page.on('pageerror', (e) => erreurs.push(e.message));
+
+const etapes = [];
+const etape = async (titre, f) => {
+  try { await f(); etapes.push('ok  ' + titre); } catch (e) { etapes.push('ÉCHEC ' + titre + ' : ' + e.message.split('\n')[0]); }
+  if (captures) await page.screenshot({ path: join(captures, String(etapes.length).padStart(2, '0') + '.png') }).catch(() => {});
+};
+
+await etape('ouverture', async () => {
+  await page.goto(base);
+  await page.waitForSelector('.vue');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  // Masque l'invitation à installer (le test tourne dans le navigateur)
+  await page.click('.bandeau [aria-label=Masquer]');
+});
+await etape('ajout d\'un article', async () => {
+  await page.goto(base + '#/garde-robe/nouveau');
+  await page.waitForSelector('.panneau input[type=text]');
+  await page.fill('.panneau input[type=text]', 'Chemise de test');
+  await page.setInputFiles('.panneau input[type=file]', join(racine, 'icon-512.png'));
+  await page.waitForSelector('.photo-apercu img');
+  await page.waitForTimeout(300);
+  await page.click('.panneau-pied .bouton');
+  await page.waitForSelector('.tuile');
+});
+await etape('rechargement : l\'article est toujours là', async () => {
+  await page.reload();
+  await page.waitForSelector('.tuile .nom');
+  const t = await page.textContent('.tuile .nom');
+  if (t !== 'Chemise de test') throw new Error('article absent');
+  await page.waitForSelector('.tuile img[src^="blob:"]');
+});
+await etape('import d\'un ticket collé', async () => {
+  await page.goto(base + '#/importer');
+  await page.click('text=Coller du texte');
+  await page.fill('.panneau textarea', await readFile(join(racine, 'tests/factures/3-celio-ticket.txt'), 'utf8'));
+  await page.click('text=Analyser');
+  await page.waitForSelector('.carte-brouillon');
+  await page.click('text=Tout valider');
+  await page.waitForFunction(() => document.querySelectorAll('.tuile').length === 3);
+});
+await etape('doublon détecté', async () => {
+  await page.goto(base + '#/importer');
+  await page.click('text=Coller du texte');
+  await page.fill('.panneau textarea', await readFile(join(racine, 'tests/factures/3-celio-ticket.txt'), 'utf8'));
+  await page.click('text=Analyser');
+  await page.waitForSelector('text=Facture déjà importée');
+  await page.click('.panneau-pied >> text=Annuler');
+});
+await etape('parfum, tenue et port', async () => {
+  await page.goto(base + '#/importer');
+  await page.click('text=Coller du texte');
+  await page.fill('.panneau textarea', await readFile(join(racine, 'tests/factures/2-sephora.txt'), 'utf8'));
+  await page.click('text=Analyser');
+  await page.click('text=Tout valider');
+  await page.waitForSelector('.vue-parfums .tuile');
+  await page.goto(base + '#/composer');
+  await page.waitForSelector('.compositeur');
+  await page.selectOption('.compositeur select', { index: 1 });
+  await page.click('text=Je la porte aujourd\'hui');
+  await page.waitForSelector('.panneau-pied >> text=Enregistrer');
+  await page.click('.panneau-pied >> text=Enregistrer');
+  await page.waitForTimeout(500);
+  await page.goto(base + '#/parfums');
+  const detail = await page.textContent('.vue-parfums .tuile .detail');
+  if (!/99,7\s%/.test(detail)) throw new Error('niveau inattendu : ' + detail);
+});
+await etape('écrans tenues, journal, bilan, réglages', async () => {
+  for (const r of ['tenues', 'journal', 'bilan', 'reglages']) {
+    await page.goto(base + '#/' + r);
+    await page.waitForSelector('.vue-' + r);
+  }
+});
+await etape('export, tout effacer, import : rien de perdu', async () => {
+  const compter = () => page.evaluate(async () => {
+    const db = await import('./db.js');
+    const r = {};
+    for (const t of ['articles', 'parfums', 'tenues', 'journal', 'factures', 'photos']) r[t] = (await db.tous(t)).length;
+    return r;
+  });
+  const avant = await compter();
+  await page.goto(base + '#/reglages');
+  const [telechargement] = await Promise.all([page.waitForEvent('download'), page.click('text=Exporter une sauvegarde')]);
+  const chemin = await telechargement.path();
+  await page.click('text=Tout effacer');
+  await page.fill('.panneau input', 'EFFACER');
+  await page.click('.panneau-pied >> text=Tout effacer');
+  await page.waitForSelector('.vue-accueil');
+  await page.goto(base + '#/reglages');
+  const [choix] = await Promise.all([page.waitForEvent('filechooser'), page.click('text=Importer une sauvegarde')]);
+  await choix.setFiles(chemin);
+  await page.click('text=Tout remplacer');
+  await page.click('.panneau-pied >> text=Continuer');
+  await page.click('.panneau-pied >> text=Remplacer définitivement');
+  await page.waitForSelector('.vue-garde-robe .tuile');
+  const apres = await compter();
+  if (JSON.stringify(avant) !== JSON.stringify(apres)) throw new Error(JSON.stringify({ avant, apres }));
+});
+await etape('hors ligne : rechargement', async () => {
+  await contexte.setOffline(true);
+  await page.goto(base + '#/garde-robe');
+  await page.reload();
+  await page.waitForSelector('.tuile .nom');
+  await contexte.setOffline(false);
+});
+
+console.log(`Navigateur : ${nom}`);
+console.log(etapes.join('\n'));
+console.log(erreurs.length ? 'Erreurs console :\n' + erreurs.join('\n') : 'Aucune erreur dans la console');
+await navigateur.close();
+serveur.close();
+process.exit(etapes.some((e) => e.startsWith('ÉCHEC')) || erreurs.length ? 1 : 0);

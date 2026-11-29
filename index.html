@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Garde-robe</title>
+  <meta name="description" content="Ta garde-robe, tes parfums et tes tenues, sur ton téléphone.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Garde-robe">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div id="bandeaux" aria-live="polite"></div>
+  <main id="ecran" tabindex="-1">
+    <p class="chargement">Chargement…</p>
+  </main>
+  <nav class="onglets" aria-label="Navigation principale">
+    <a href="#/garde-robe" data-onglet="garde-robe">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a2 2 0 1 1 2-2"/><path d="M12 7v1.5L3 15a1.5 1.5 0 0 0 1 2.7h16a1.5 1.5 0 0 0 1-2.7l-9-6.5"/></svg>
+      <span>Garde-robe</span>
+    </a>
+    <a href="#/tenues" data-onglet="tenues">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3c0 2-2 3-4 3S8 5 8 3Z"/></svg>
+      <span>Tenues</span>
+    </a>
+    <a href="#/importer" data-onglet="importer">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+      <span>Importer</span>
+    </a>
+    <a href="#/parfums" data-onglet="parfums">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="9" width="12" height="12" rx="3"/><path d="M10 9V6h4v3"/><path d="M9 3h6"/></svg>
+      <span>Parfums</span>
+    </a>
+    <a href="#/bilan" data-onglet="bilan">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>
+      <span>Bilan</span>
+    </a>
+  </nav>
+  <noscript>Cette app a besoin de JavaScript.</noscript>
+</body>
+</html>

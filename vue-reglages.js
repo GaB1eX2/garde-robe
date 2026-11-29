@@ -1,0 +1,157 @@
+// Réglages : sauvegarde (export / import), paramètres, stockage, installation, « Tout effacer ».
+import * as db from './db.js';
+import { h, icone, ouvrirPanneau, confirmer, choisir, toast, erreur, champ, saisie, choisirFichier, rafraichir } from './ui.js';
+import { dateFr, pluriel } from './format.js';
+import { construireSauvegarde, validerSauvegarde, lireSauvegarde, fusionnerTable, nomFichierSauvegarde, TABLES } from './sauvegarde.js';
+import { aideInstallation, estInstallee, VERSION } from './app.js';
+import { oublierTout } from './images.js';
+
+const octets = (n) => (n > 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' Go' : n > 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mo' : Math.round(n / 1e3) + ' ko');
+
+export async function afficher(conteneur) {
+  const r = await db.reglages();
+  const stockage = h('p', { class: 'aide' }, 'Calcul de l\'espace utilisé…');
+  if (navigator.storage && navigator.storage.estimate) {
+    navigator.storage.estimate().then(async (e) => {
+      const persistant = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+      stockage.textContent = `${octets(e.usage || 0)} utilisés sur ${octets(e.quota || 0)} disponibles. ` + (persistant ? 'Stockage protégé contre le nettoyage automatique.' : 'Le système peut nettoyer les données d\'une app peu utilisée : exporte régulièrement.');
+    }).catch(() => { stockage.textContent = 'Espace utilisé inconnu.'; });
+  } else stockage.textContent = 'Espace utilisé inconnu sur cet appareil.';
+
+  const spraysParMl = saisie({ value: String(r.spraysParMl), inputmode: 'decimal' });
+  const seuil = saisie({ value: String(r.seuilAlerteParfum), inputmode: 'numeric' });
+  const jours = saisie({ value: String(r.joursDormant), inputmode: 'numeric' });
+
+  conteneur.append(
+    h('header', { class: 'entete' },
+      h('a', { class: 'bouton-icone', href: '#/bilan', 'aria-label': 'Retour au bilan' }, icone('retour')),
+      h('h1', {}, 'Réglages')),
+
+    h('section', { class: 'section' }, h('h2', {}, 'Sauvegarde'),
+      h('p', { class: 'aide' }, r.derniereSauvegarde ? 'Dernière sauvegarde le ' + dateFr(r.derniereSauvegarde) + '.' : 'Aucune sauvegarde pour l\'instant.',
+        ' Exporte une fois par mois et avant chaque grosse mise à jour, et range le fichier dans iCloud Drive.'),
+      h('div', { class: 'pile-boutons' },
+        h('button', { type: 'button', class: 'bouton principal', onclick: exporter }, 'Exporter une sauvegarde'),
+        h('button', { type: 'button', class: 'bouton secondaire', onclick: importer }, 'Importer une sauvegarde'))),
+
+    h('section', { class: 'section' }, h('h2', {}, 'Calculs'),
+      h('div', { class: 'carte' },
+        champ('Sprays par millilitre', spraysParMl, 'Par défaut 10 (environ 0,1 ml par pulvérisation).'),
+        champ('Seuil d\'alerte des parfums (%)', seuil),
+        champ('Jours avant « dormant »', jours),
+        h('button', { type: 'button', class: 'bouton secondaire plein', onclick: async () => {
+          const v = (x, def) => { const n = Number(String(x.value).replace(',', '.')); return n > 0 ? n : def; };
+          await db.majReglages({ spraysParMl: v(spraysParMl, 10), seuilAlerteParfum: Math.min(100, v(seuil, 15)), joursDormant: Math.round(v(jours, 90)) });
+          toast('Réglages enregistrés');
+          rafraichir();
+        } }, 'Enregistrer les réglages'))),
+
+    h('section', { class: 'section' }, h('h2', {}, 'Stockage'), h('div', { class: 'carte' }, stockage)),
+
+    h('section', { class: 'section' }, h('h2', {}, 'Installation'),
+      h('div', { class: 'carte' }, estInstallee() ? h('p', {}, '✓ L\'app est installée sur l\'écran d\'accueil.') : aideInstallation())),
+
+    h('section', { class: 'section' }, h('h2', {}, 'À propos'),
+      h('p', { class: 'aide' }, 'Garde-robe, version ' + VERSION + '. Tes données restent sur cet appareil : rien n\'est envoyé sur Internet. Lecture des PDF : pdf.js (Mozilla). Lecture des images : Tesseract.js.')),
+
+    h('section', { class: 'section' }, h('h2', {}, 'Zone dangereuse'),
+      h('button', { type: 'button', class: 'bouton danger plein', onclick: toutEffacer }, 'Tout effacer')));
+}
+
+async function lireTout() {
+  const donnees = {};
+  for (const t of TABLES) donnees[t] = await db.tous(t);
+  return donnees;
+}
+
+async function exporter() {
+  try {
+    const donnees = await lireTout();
+    const maintenant = new Date();
+    const json = JSON.stringify(construireSauvegarde(donnees, maintenant.toISOString()));
+    const nom = nomFichierSauvegarde(maintenant);
+    const fichier = new File([json], nom, { type: 'application/json' });
+    let fait = false;
+    if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
+      try {
+        await navigator.share({ files: [fichier], title: nom });
+        fait = true;
+      } catch (e) {
+        if (e && e.name === 'AbortError') { toast('Export annulé'); return; }
+      }
+    }
+    if (!fait) {
+      // Repli : téléchargement
+      const url = URL.createObjectURL(fichier);
+      const a = h('a', { href: url, download: nom });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+    await db.majReglages({ derniereSauvegarde: maintenant.toISOString().slice(0, 10) });
+    toast('Sauvegarde exportée (' + octets(json.length) + ')');
+    rafraichir();
+  } catch (e) { erreur(e); }
+}
+
+async function importer() {
+  const [fichier] = await choisirFichier({ accept: 'application/json,.json' });
+  if (!fichier) return;
+  let obj;
+  try { obj = JSON.parse(await fichier.text()); } catch (e) { toast('Ce fichier n\'est pas une sauvegarde lisible.'); return; }
+  const v = validerSauvegarde(obj);
+  if (!v.ok) { toast(v.erreur, 5000); return; }
+  const rs = v.resume;
+  const choix = await choisir({
+    titre: 'Importer la sauvegarde',
+    message: `Sauvegarde du ${dateFr(rs.date)} : ${pluriel(rs.articles, 'article')}, ${pluriel(rs.parfums, 'parfum')}, ${pluriel(rs.tenues, 'tenue')}, ${pluriel(rs.ports, 'port')}, ${pluriel(rs.photos, 'photo')}.`,
+    choix: [
+      { label: 'Fusionner avec mes données', valeur: 'fusionner' },
+      { label: 'Tout remplacer', valeur: 'remplacer', danger: true },
+    ],
+  });
+  if (!choix) return;
+  try {
+    const donnees = lireSauvegarde(obj);
+    if (choix === 'remplacer') {
+      const ok1 = await confirmer({ titre: 'Tout remplacer ?', message: 'Toutes les données actuelles de l\'app seront effacées et remplacées par celles de la sauvegarde.', bouton: 'Continuer', danger: true });
+      if (!ok1) return;
+      const ok2 = await confirmer({ titre: 'Vraiment ?', message: 'Cette action est définitive. Les données actuelles ne pourront pas être récupérées.', bouton: 'Remplacer définitivement', danger: true });
+      if (!ok2) return;
+      await db.vider();
+      oublierTout();
+      for (const t of TABLES) if (donnees[t].length) await db.ecrireBrut(t, donnees[t]);
+    } else {
+      for (const t of TABLES) {
+        const aEcrire = fusionnerTable(await db.tous(t), donnees[t]);
+        if (aEcrire.length) await db.ecrireBrut(t, aEcrire);
+      }
+    }
+    toast('Sauvegarde importée');
+    location.hash = '#/garde-robe';
+  } catch (e) { erreur(e); }
+}
+
+function toutEffacer() {
+  const saisieMot = saisie({ placeholder: 'EFFACER', autocapitalize: 'characters', 'aria-label': 'Tape EFFACER pour confirmer' });
+  const bouton = h('button', { type: 'button', class: 'bouton danger', disabled: true, onclick: async () => {
+    if (saisieMot.value.trim() !== 'EFFACER') return;
+    try {
+      await db.vider();
+      oublierTout();
+      p.fermer();
+      toast('Toutes les données ont été effacées');
+      location.hash = '#/accueil';
+    } catch (e) { erreur(e); }
+  } }, 'Tout effacer');
+  saisieMot.addEventListener('input', () => { bouton.disabled = saisieMot.value.trim() !== 'EFFACER'; });
+  const p = ouvrirPanneau({
+    titre: 'Tout effacer',
+    contenu: [
+      h('p', {}, 'Tous tes vêtements, parfums, tenues, ports, factures et photos seront supprimés de cet appareil. Exporte une sauvegarde avant si tu veux pouvoir revenir en arrière.'),
+      champ('Tape EFFACER pour confirmer', saisieMot),
+    ],
+    pied: [h('button', { type: 'button', class: 'bouton secondaire', onclick: () => p.fermer() }, 'Annuler'), bouton],
+  });
+}
