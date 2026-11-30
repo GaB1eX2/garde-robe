@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { h, vider, icone, definirRafraichissement, fermerTousPanneaux, ouvrirPanneau, erreur, boutonIcone } from './ui.js';
 
-export const VERSION = '1.0.0 (cache v1)';
+export const VERSION = '2.0.0 (cache v2)';
 
 const ROUTES = {
   'accueil': { module: './vue-accueil.js', onglet: null },
@@ -55,8 +55,8 @@ async function afficher({ garderPanneaux = false } = {}) {
 }
 
 async function estVide() {
-  const [a, p, f] = await Promise.all([db.compter('articles'), db.compter('parfums'), db.compter('factures')]);
-  return a + p + f === 0;
+  const [a, p] = await Promise.all([db.compter('articles'), db.compter('parfums')]);
+  return a + p === 0;
 }
 
 // Les vues demandent un nouvel affichage après une modification des données

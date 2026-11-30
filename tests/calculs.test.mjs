@@ -1,10 +1,8 @@
 // Tests des calculs et des sauvegardes
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import * as C from '../calculs.js';
 import { euros } from '../format.js';
-import { analyserFacture } from '../parser.js';
 import { construireSauvegarde, validerSauvegarde, lireSauvegarde, fusionnerTable } from '../sauvegarde.js';
 
 const reglages = { ...C.REGLAGES_DEFAUT };
@@ -23,10 +21,8 @@ test('Coût par port : jamais porté et prix inconnu', () => {
   assert.equal(C.coutParPort({ id: 'x' }, []).valeur, null);
 });
 
-test('Parfum de l\'exemple 2 : 0,13 € par spray, 0,39 € par port, 97 % après 10 ports', () => {
-  const facture = analyserFacture(readFileSync(new URL('./factures/2-sephora.txt', import.meta.url), 'utf8'));
-  const b = facture.brouillons[0];
-  const parfum = { id: 'sv', prix: b.prix, contenanceMl: b.contenanceMl, spraysParPort: 3, niveauReference: { pourcent: 100, date: '2026-11-02T09:00:00.000Z' } };
+test('Parfum à 129 € pour 100 ml : 0,13 € par spray, 0,39 € par port, 97 % après 10 ports', () => {
+  const parfum = { id: 'sv', prix: 129, contenanceMl: 100, spraysParPort: 3, niveauReference: { pourcent: 100, date: '2026-11-02T09:00:00.000Z' } };
   assert.equal(C.spraysTotal(parfum, reglages), 1000);
   assert.ok(Math.abs(C.coutParSpray(parfum, reglages) - 0.129) < 1e-12);
   assert.equal(euros(C.coutParSpray(parfum, reglages)), '0,13 €');

@@ -1,6 +1,6 @@
 // Réglages : sauvegarde (export / import), paramètres, stockage, installation, « Tout effacer ».
 import * as db from './db.js';
-import { h, icone, ouvrirPanneau, confirmer, choisir, toast, erreur, champ, saisie, choisirFichier, rafraichir } from './ui.js';
+import { h, icone, ouvrirPanneau, confirmer, choisir, toast, erreur, champ, saisie, choisirFichier, partagerFichier, rafraichir } from './ui.js';
 import { dateFr, pluriel } from './format.js';
 import { construireSauvegarde, validerSauvegarde, lireSauvegarde, fusionnerTable, nomFichierSauvegarde, TABLES } from './sauvegarde.js';
 import { aideInstallation, estInstallee, VERSION } from './app.js';
@@ -52,7 +52,7 @@ export async function afficher(conteneur) {
       h('div', { class: 'carte' }, estInstallee() ? h('p', {}, '✓ L\'app est installée sur l\'écran d\'accueil.') : aideInstallation())),
 
     h('section', { class: 'section' }, h('h2', {}, 'À propos'),
-      h('p', { class: 'aide' }, 'Garde-robe, version ' + VERSION + '. Tes données restent sur cet appareil : rien n\'est envoyé sur Internet. Lecture des PDF : pdf.js (Mozilla). Lecture des images : Tesseract.js.')),
+      h('p', { class: 'aide' }, 'Garde-robe, version ' + VERSION + '. Tes données restent sur cet appareil : rien n\'est envoyé sur Internet.')),
 
     h('section', { class: 'section' }, h('h2', {}, 'Zone dangereuse'),
       h('button', { type: 'button', class: 'bouton danger plein', onclick: toutEffacer }, 'Tout effacer')));
@@ -69,26 +69,7 @@ async function exporter() {
     const donnees = await lireTout();
     const maintenant = new Date();
     const json = JSON.stringify(construireSauvegarde(donnees, maintenant.toISOString()));
-    const nom = nomFichierSauvegarde(maintenant);
-    const fichier = new File([json], nom, { type: 'application/json' });
-    let fait = false;
-    if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
-      try {
-        await navigator.share({ files: [fichier], title: nom });
-        fait = true;
-      } catch (e) {
-        if (e && e.name === 'AbortError') { toast('Export annulé'); return; }
-      }
-    }
-    if (!fait) {
-      // Repli : téléchargement
-      const url = URL.createObjectURL(fichier);
-      const a = h('a', { href: url, download: nom });
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-    }
+    if (!(await partagerFichier(nomFichierSauvegarde(maintenant), json, 'application/json'))) { toast('Export annulé'); return; }
     await db.majReglages({ derniereSauvegarde: maintenant.toISOString().slice(0, 10) });
     toast('Sauvegarde exportée (' + octets(json.length) + ')');
     rafraichir();

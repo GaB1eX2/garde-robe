@@ -1,8 +1,8 @@
 // Écran Garde-robe : grille, filtres, recherche, fiche article.
 import * as db from './db.js';
-import { h, vider, icone, boutonIcone, ouvrirPanneau, confirmer, toast, erreur, champ, saisie, liste, puces, pastille, selecteurPhoto, vignette, etatVide, rafraichir } from './ui.js';
+import { h, vider, icone, ouvrirPanneau, confirmer, toast, erreur, champ, saisie, liste, puces, pastille, selecteurPhoto, vignette, etatVide, rafraichir } from './ui.js';
 import { LIBELLES, euros, dateFr, montantChamp, lireNombre } from './format.js';
-import { LISTE_COULEURS, simplifier } from './parser.js';
+import { LISTE_COULEURS, simplifier } from './dictionnaires.js';
 import { coutParPort, dernierPort } from './calculs.js';
 import { oublierPhoto } from './images.js';
 
@@ -20,14 +20,12 @@ export async function afficher(conteneur, params) {
 
   conteneur.append(h('header', { class: 'entete' },
     h('h1', {}, 'Garde-robe ', compteur),
-    boutonIcone('plus', 'Ajouter un vêtement', () => ouvrirFicheArticle(null), 'rond')));
+    h('a', { class: 'bouton-icone', href: '#/importer', 'aria-label': 'Importer le CSV', title: 'Importer le CSV' }, icone('importer'))));
 
   if (!articles.length) {
     conteneur.append(etatVide('Ta garde-robe est vide',
-      'Importe une facture pour remplir ta garde-robe automatiquement, ou ajoute un vêtement à la main avec le bouton +.',
-      h('div', { class: 'pile-boutons' },
-        h('a', { class: 'bouton principal', href: '#/importer' }, 'Importer une facture'),
-        h('button', { type: 'button', class: 'bouton secondaire', onclick: () => ouvrirFicheArticle(null) }, 'Ajouter un vêtement'))));
+      'Remplis ton Google Sheet avec le modèle, puis importe-le ici en CSV.',
+      h('a', { class: 'bouton principal', href: '#/importer' }, 'Importer ma garde-robe')));
   } else {
     const recherche = h('input', { type: 'search', placeholder: 'Nom ou marque', 'aria-label': 'Rechercher par nom ou marque', value: filtres.texte, enterkeyhint: 'search' });
     recherche.addEventListener('input', () => { filtres.texte = recherche.value; dessiner(); });
@@ -67,19 +65,15 @@ export async function afficher(conteneur, params) {
   }
   if (articles.length) dessiner();
 
-  // #/garde-robe/nouveau ou #/garde-robe/<id>
-  if (params[0] === 'nouveau') { history.replaceState(null, '', '#/garde-robe'); setTimeout(() => ouvrirFicheArticle(null), 50); }
-  else if (params[0]) { history.replaceState(null, '', '#/garde-robe'); setTimeout(() => ouvrirFicheArticle(params[0]), 50); }
+  // #/garde-robe/<id> ouvre la fiche
+  if (params[0]) { history.replaceState(null, '', '#/garde-robe'); setTimeout(() => ouvrirFicheArticle(params[0]), 50); }
 }
 
-// ---------- Fiche article (création ou modification) ----------
+// ---------- Fiche article (les fiches sont créées par l'import CSV) ----------
 
-export async function ouvrirFicheArticle(id, { modele = null } = {}) {
-  let article = id ? await db.lire('articles', id) : null;
-  const nouveau = !article;
-  if (!article) {
-    article = { nom: '', categorie: 'haut', couleurs: [], saisons: [], occasions: [], statut: 'propre', ...(modele || {}) };
-  }
+export async function ouvrirFicheArticle(id) {
+  const article = await db.lire('articles', id);
+  if (!article) { toast('Vêtement introuvable.'); return null; }
   let nouvellePhoto = null;
   const journal = await db.tous('journal');
 
@@ -110,17 +104,15 @@ export async function ouvrirFicheArticle(id, { modele = null } = {}) {
   });
 
   const stats = [];
-  if (!nouveau) {
+  {
     const c = coutParPort(article, journal);
     const dernier = dernierPort(article.id, journal);
     stats.push(h('div', { class: 'chiffres' },
       h('div', { class: 'chiffre' }, h('strong', {}, String(c.ports)), h('span', {}, c.ports > 1 ? 'ports' : 'port')),
       h('div', { class: 'chiffre' }, h('strong', {}, c.prixInconnu ? '—' : euros(c.valeur)), h('span', {}, c.prixInconnu ? 'prix inconnu' : c.jamaisPorte ? 'jamais porté' : 'par port')),
       h('div', { class: 'chiffre' }, h('strong', {}, dernier ? dateFr(dernier) : '—'), h('span', {}, 'dernier port')),
-      h('div', { class: 'chiffre' }, h('strong', {}, article.factureId ? 'Oui' : 'Non'), h('span', {}, 'facture liée'))));
-    if (article.factureId) {
-      stats.push(h('button', { type: 'button', class: 'bouton lien', onclick: async () => { const { ouvrirFacture } = await import('./vue-importer.js'); ouvrirFacture(article.factureId); } }, icone('document', 20), ' Voir la facture'));
-    }
+      h('div', { class: 'chiffre' }, h('strong', {}, article.id.length > 14 ? '—' : article.id), h('span', {}, 'id dans le Sheet'))),
+    h('p', { class: 'aide' }, 'Les cellules remplies de ton Sheet remplacent ces champs au prochain import. Change plutôt le Sheet, sauf pour la photo et le statut.'));
   }
 
   async function enregistrer() {
@@ -153,30 +145,17 @@ export async function ouvrirFicheArticle(id, { modele = null } = {}) {
       ops.push({ store: 'articles', objet: maj });
       await db.ecrireLot(ops);
       panneau.fermer();
-      toast(nouveau ? 'Vêtement ajouté' : 'Modifications enregistrées');
+      toast('Modifications enregistrées');
       rafraichir();
     } catch (e) { erreur(e); }
   }
 
-  const actions = nouveau ? [] : [
+  const actions = [
     h('div', { class: 'ligne-boutons', style: { marginTop: '8px' } },
-      h('button', { type: 'button', class: 'bouton secondaire', onclick: dupliquer }, 'Dupliquer'),
       h('button', { type: 'button', class: 'bouton secondaire', onclick: archiver }, article.statut === 'archive' ? 'Désarchiver' : 'Archiver')),
     h('button', { type: 'button', class: 'bouton danger plein', style: { marginTop: '10px' }, onclick: supprimerArticle }, 'Supprimer'),
   ];
 
-  async function dupliquer() {
-    const copie = { ...article, id: undefined, creeLe: undefined, nom: article.nom + ' (copie)', photoId: undefined, factureId: article.factureId };
-    if (article.photoId) {
-      const ph = await db.lire('photos', article.photoId);
-      if (ph) { const nph = { ...ph, id: db.nouvelId() }; await db.ecrire('photos', nph); copie.photoId = nph.id; }
-    }
-    const res = await db.ecrire('articles', copie);
-    panneau.fermer();
-    toast('Copie créée');
-    rafraichir();
-    setTimeout(() => ouvrirFicheArticle(res.id), 250);
-  }
   async function archiver() {
     await db.ecrire('articles', { ...article, statut: article.statut === 'archive' ? 'propre' : 'archive' });
     panneau.fermer();
@@ -184,7 +163,7 @@ export async function ouvrirFicheArticle(id, { modele = null } = {}) {
     rafraichir();
   }
   async function supprimerArticle() {
-    const ok = await confirmer({ titre: 'Supprimer ce vêtement ?', message: `« ${article.nom} » sera supprimé, ainsi que sa photo. Les ports passés restent dans le journal sans lui. Pour le garder dans l'historique, archive-le plutôt.`, bouton: 'Supprimer', danger: true });
+    const ok = await confirmer({ titre: 'Supprimer ce vêtement ?', message: `« ${article.nom} » sera supprimé, ainsi que sa photo. Les ports passés restent dans le journal sans lui. Pour le garder dans l'historique, archive-le plutôt. S'il est encore dans ton Sheet, il reviendra au prochain import.`, bouton: 'Supprimer', danger: true });
     if (!ok) return;
     const ops = [{ store: 'articles', supprimer: article.id }];
     if (article.photoId) { ops.push({ store: 'photos', supprimer: article.photoId }); oublierPhoto(article.photoId); }
@@ -207,7 +186,7 @@ export async function ouvrirFicheArticle(id, { modele = null } = {}) {
   }
 
   const panneau = ouvrirPanneau({
-    titre: nouveau ? 'Nouveau vêtement' : article.nom,
+    titre: article.nom,
     plein: true,
     contenu: [
       photo,
@@ -225,7 +204,7 @@ export async function ouvrirFicheArticle(id, { modele = null } = {}) {
       ...actions,
     ],
     pied: [
-      h('button', { type: 'button', class: 'bouton principal', onclick: enregistrer }, nouveau ? 'Ajouter' : 'Enregistrer'),
+      h('button', { type: 'button', class: 'bouton principal', onclick: enregistrer }, 'Enregistrer'),
     ],
   });
   return panneau;

@@ -1,8 +1,7 @@
 // Service worker : toute l'app en cache, servie en cache d'abord, pour marcher hors ligne.
 // À chaque mise à jour des fichiers, augmenter VERSION (et VERSION dans app.js).
-const VERSION = 1;
+const VERSION = 2;
 const CACHE = 'garde-robe-v' + VERSION;
-const CACHE_OCR = 'garde-robe-ocr-1';
 
 const FICHIERS = [
   './',
@@ -17,12 +16,10 @@ const FICHIERS = [
   'format.js',
   'db.js',
   'images.js',
-  'parser.js',
+  'dictionnaires.js',
+  'csv.js',
   'calculs.js',
   'sauvegarde.js',
-  'pdf-texte.js',
-  'ocr.js',
-  'fragrantica.js',
   'vue-accueil.js',
   'vue-garde-robe.js',
   'vue-importer.js',
@@ -32,12 +29,9 @@ const FICHIERS = [
   'vue-journal.js',
   'vue-bilan.js',
   'vue-reglages.js',
-  'pdf.min.mjs',
-  'pdf.worker.min.mjs',
+  'modele-vetements.csv',
+  'modele-parfums.csv',
 ];
-
-// Fichiers de l'OCR : mis en cache seulement à leur premier usage
-const OCR = /(tesseract[^/]*\.js|\.traineddata\.gz)$/;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -51,7 +45,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const noms = await caches.keys();
     await Promise.all(noms
-      .filter((n) => n.startsWith('garde-robe-') && n !== CACHE && n !== CACHE_OCR)
+      .filter((n) => n.startsWith('garde-robe-') && n !== CACHE)
       .map((n) => caches.delete(n)));
     await self.clients.claim();
   })());
@@ -73,14 +67,5 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  e.respondWith((async () => {
-    const enCache = await caches.match(req, { ignoreSearch: true });
-    if (enCache) return enCache;
-    const reponse = await fetch(req);
-    if (reponse.ok && OCR.test(url.pathname)) {
-      const cache = await caches.open(CACHE_OCR);
-      cache.put(req, reponse.clone());
-    }
-    return reponse;
-  })());
+  e.respondWith(caches.match(req, { ignoreSearch: true }).then((r) => r || fetch(req)));
 });

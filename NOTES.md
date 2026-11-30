@@ -3,56 +3,39 @@
 ## Hypothèses
 - Utilisateur seul, données sur un seul appareil (iPhone XR, iOS 18). iPad « au mieux ».
 - Volumes modestes (quelques centaines d'articles) : on relit IndexedDB à chaque écran, sans cache global.
-- Le texte des factures est en français ; les fiches Fragrantica en anglais ou en français.
+- La garde-robe et les parfums sont tenus dans un Google Sheet (onglets Vêtements et Parfums), importés en CSV.
 
-## Jalons (tous faits)
-1. Coquille PWA — vérifié : servie sous `/garde-robe/`, rechargement hors ligne (tests/fumee.mjs).
-2. Données et garde-robe — vérifié : un article avec photo survit au rechargement.
-3. Import des factures — vérifié : 28 tests `node --test tests/` ; OCR Tesseract testé dans Chromium sur une capture générée (≈ 2 s sur PC).
-4. Parfums — vérifié : tests Fragrantica et calculs (0,13 €/spray, 97 % après 10 ports).
-5. Tenues et journal — vérifié : porter une tenue avec parfum fait passer le niveau à 99,7 %.
-6. Bilan et sauvegarde — vérifié : export, « Tout effacer », import « Tout remplacer » redonnent les mêmes comptes.
-7. Finitions — docs, mode sombre, états vides, relecture.
+## Historique
+- **V1** (jalons 1 à 7) : import de factures (PDF, texte collé, OCR), fiches Fragrantica par captures, ajout manuel.
+- **V2** (30/11/2026, demande de l'utilisateur) : ces imports et l'ajout manuel sont **retirés**. Une seule source :
+  le CSV du Google Sheet (fichier ou cellules collées). pdf.js et Tesseract.js sont retirés du dépôt (app : 0,2 Mo).
 
-## Reste à faire
-- Test réel sur iPhone XR (checklist ci-dessous et section 10 du cahier des charges).
-- Corriger les libellés français de Fragrantica après un premier essai réel.
+## Vérifications
+- `node --test tests/` : import CSV (lecture, prix/dates, modèles, vêtements, réimport, parfums), calculs, sauvegarde.
+- `node tests/fumee.mjs` (Chromium à la taille d'un iPhone XR) : import CSV par fichier, photo ajoutée et gardée,
+  réimport collé sans changement, parfums CSV + tenue portée (niveau 80 % → 79,7 %), écrans, export / effacer /
+  import, hors ligne.
 
 ## Décisions
-- **Branche Git** : l'environnement impose de travailler sur `claude/beautiful-wozniak-5opews` ; la fusion vers `main` se fait en une étape (voir GUIDE.md).
-- **pdf.js 5.4.624, build `legacy`** copié dans le dépôt (`pdf.min.mjs`, `pdf.worker.min.mjs`, 1,6 Mo) : marche sous Safari 18 et laisse une chance au vieil iPad.
-- **Tesseract.js 7.0.0** copié dans le dépôt, chargé seulement au premier OCR :
-  `tesseract.min.js`, `tesseract-worker.min.js`, `tesseract-core-simd-lstm.wasm.js` (appareils récents),
-  `tesseract-core-lstm.wasm.js` (repli sans SIMD), `fra.traineddata.gz`, `eng.traineddata.gz`.
-  Données de langue : variante `4.0.0_best_int` (celle que Tesseract.js utilise par défaut ; la variante
-  « fast » n'est pas publiée sur npm). Environ 11,6 Mo téléchargés une seule fois, puis mis en cache
-  (`garde-robe-ocr-1`). Le choix SIMD / sans SIMD est fait par `ocr.js` (`WebAssembly.validate`).
-- **Store supplémentaire `fichiers`** (8e table) pour les PDF originaux conservés (`Facture.fichierId`) :
-  le store `photos` est réservé aux images.
-- **Modules en plus de la liste** : `ui.js` (petits composants d'interface partagés), `format.js`
-  (formats français), `ocr.js`, `pdf-texte.js`, `vue-accueil.js`, `vue-journal.js`, `vue-reglages.js`,
-  `vue-compositeur.js`, `fragrantica.js` (parcours d'import de fiche, côté interface).
-- **Niveau de référence** : `niveauReference.date` est un horodatage ISO complet. Un port compte s'il est
-  daté après le jour de référence, ou le même jour mais saisi après la référence.
-- **Couleur trouvée dans le nom sans libellé « Couleur »** : listée dans `incertain` (règle 10), comme la taille.
-- **Marque d'un vêtement chez un multimarque** : premier segment avant « - » ; sinon premier mot s'il n'est
-  ni une catégorie ni une couleur. Toujours marquée incertaine.
-- **« X3 » collé au nom** : lot si le mot qui précède est au pluriel (chaussettes, boxers) ou si la ligne
-  contient « lot » ; sinon quantité.
-- **Contrôle de cohérence** : `ecart = total − (sommeLignes + frais)`, où `frais` = livraison, frais de
-  port, protection acheteurs. Évite un faux écart sur les factures Vinted.
-- **Séparateur de milliers avec espace** (« 1 234,56 ») non géré : trop ambigu avec une colonne quantité.
-- **Niveau affiché avec une décimale** (99,7 %) : sinon la baisse après un port (0,3 %) serait invisible.
-- **Bandeaux** (installation, mise à jour) en bas, au-dessus des onglets, pour ne pas masquer les en-têtes.
-- **Taille de l'app** : 1,9 Mo servis au démarrage (dont pdf.js 1,6 Mo), hors OCR.
-- **Test de fumée** : WebKit n'est pas installé dans l'environnement ; `tests/fumee.mjs` tourne avec
-  Chromium à la taille d'un iPhone XR. Le test réel sur iPhone reste la checklist de la section 10.
+- **Branche Git** : travail sur `claude/beautiful-wozniak-5opews`, poussé aussi sur `main` (accord de l'utilisateur).
+- **Import CSV, clé `id`** : fournie par l'utilisateur et stable ; elle devient l'id de la fiche dans IndexedDB.
+  Id inconnu = création ; id connu = mise à jour ; **cellule vide = pas de changement** ; ligne retirée du Sheet =
+  rien n'est supprimé. Les photos, le journal, les tenues et le niveau des parfums ne viennent jamais du CSV.
+- **Colonne `niveau` des parfums** : lue seulement à la création (ensuite l'app gère le niveau).
+- **Coller depuis le Sheet** : les cellules copiées arrivent séparées par des tabulations ; le lecteur détecte
+  virgule, point-virgule ou tabulation sur la ligne d'en-tête.
+- **Valeurs tolérantes** : accents, majuscules, pluriels et synonymes (`EDP`, `au sale`, `toutes`, `pantalon` → bas,
+  `navy` → bleu marine). Valeur inconnue = avertissement dans le résumé, jamais d'invention.
+- **Tables `factures` et `fichiers`** gardées dans le schéma IndexedDB (aucune migration, sauvegardes V1 toujours lisibles).
+- **Niveau affiché avec une décimale** (99,7 %) : sinon la baisse après un port serait invisible.
+- **Bandeaux** (installation, mise à jour) en bas, au-dessus des onglets.
+- **Test de fumée** : WebKit n'est pas installé ici ; Chromium à la taille d'un iPhone XR.
 
 ## Checklist manuelle (iPhone)
 1. Ouvrir l'adresse GitHub Pages dans Safari, Partager › Sur l'écran d'accueil, ouvrir l'icône.
-2. Ajouter un vêtement avec photo, fermer l'app, la rouvrir : le vêtement est là.
-3. Mode avion, rouvrir l'app : tout s'affiche, l'ajout marche.
+2. Copier l'onglet Vêtements dans Google Sheets, Importer › Coller depuis le Sheet, importer.
+3. Ajouter une photo à un vêtement, fermer l'app, la rouvrir : le vêtement et sa photo sont là.
+4. Mode avion, rouvrir l'app : tout s'affiche.
 
 ## Problèmes ouverts
-- Libellés français de Fragrantica non vérifiés sur le vrai site (table `LIBELLES_FICHE` en tête de `parser.js`).
-- OCR lent sur iPhone XR (10 à 30 s par image).
+- Le copier-coller depuis l'app Google Sheets iOS n'a pas pu être essayé ici (testé avec des tabulations, format standard).

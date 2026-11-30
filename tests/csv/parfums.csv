@@ -1,0 +1,3 @@
+id,nom,marque,concentration,contenance_ml,prix,date_achat,magasin,niveau,sprays_par_port,public,groupe_olfactif,famille,accords,notes_tete,notes_coeur,notes_fond,annee,nez,saisons,moments,occasions,notes
+P001,Sauvage,Dior,EDP,100 ml,"129,00 €",02/11/2026,Sephora,80,,Homme,Aromatic Fougere,Aromatique,"frais, épicé frais, ambré","Bergamote, Poivre","Lavande, Géranium","Ambroxan, Vanille",2018,François Demachy,"automne, hiver",jour / soir,quotidien,
+P002,Bois d'Hiver,Maison Exemple,Eau de parfum,50,"95",,,,4,unisexe,Woody Spicy,Boisé épicé,"boisé, épicé chaud",bergamote; cardamome,lavande; iris,vétiver; cèdre,2023,Jeanne Exemple,hiver,soir,soirée,

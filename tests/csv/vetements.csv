@@ -1,0 +1,7 @@
+id,nom,categorie,marque,couleurs,taille,matiere,saisons,occasions,statut,prix,date_achat,magasin,notes
+V001,Chemise oxford,Haut,Zara,"Bleu ciel, blanc",L,Coton,"printemps, été","quotidien, travail",propre,"35,95 €",14/10/2026,Zara,
+V002,Jean slim noir,Pantalons,Zara,noir,42,,,quotidien,au sale,"29,95",14/10/2026,Zara,
+V003,Pull col rond,,Celio,écru,M,Laine,toutes,,,,24/11/2026,Celio,Cadeau de Noël
+V004,Chaussettes (lot de 3),accessoires,Celio,"noir, fuchsia",,,,,,"9,99",24/11/2026,Celio,
+,Sans identifiant,haut,,,,,,,,,,,
+V001,Doublon,haut,,,,,,,,,,,

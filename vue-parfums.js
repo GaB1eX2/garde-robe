@@ -1,8 +1,8 @@
 // Écran Parfums : grille des flacons, fiche parfum, niveau estimé, coûts.
 import * as db from './db.js';
-import { h, boutonIcone, ouvrirPanneau, confirmer, choisir, toast, erreur, champ, saisie, liste, puces, etiquettes, selecteurPhoto, vignette, etatVide, rafraichir } from './ui.js';
+import { h, icone, ouvrirPanneau, confirmer, toast, erreur, champ, saisie, liste, puces, etiquettes, selecteurPhoto, vignette, etatVide, rafraichir } from './ui.js';
 import { LIBELLES, COULEURS_FAMILLE, euros, dateFr, montantChamp, lireNombre, pourcent } from './format.js';
-import { NOTES_DE_BASE, TRADUCTION_ACCORDS } from './parser.js';
+import { NOTES_DE_BASE, ACCORDS_DE_BASE } from './dictionnaires.js';
 import { coutParSpray, coutParPortParfum, niveauEstime, portsParfum, dernierPort } from './calculs.js';
 import { oublierPhoto } from './images.js';
 
@@ -17,12 +17,12 @@ export async function afficher(conteneur, params) {
   const [parfums, journal, reglages] = await Promise.all([db.tous('parfums'), db.tous('journal'), db.reglages()]);
   conteneur.append(h('header', { class: 'entete' },
     h('h1', {}, 'Parfums'),
-    boutonIcone('plus', 'Ajouter un parfum', ajouter, 'rond')));
+    h('a', { class: 'bouton-icone', href: '#/importer', 'aria-label': 'Importer le CSV', title: 'Importer le CSV' }, icone('importer'))));
 
   if (!parfums.length) {
     conteneur.append(etatVide('Aucun parfum',
-      'Ajoute un flacon à la main, depuis des captures d\'écran Fragrantica, ou en important la facture de ta parfumerie.',
-      h('button', { type: 'button', class: 'bouton principal', onclick: ajouter }, 'Ajouter un parfum')));
+      'Remplis l\'onglet Parfums de ton Google Sheet avec le modèle, puis importe-le ici en CSV.',
+      h('a', { class: 'bouton principal', href: '#/importer' }, 'Importer mes parfums')));
   } else {
     const sousSeuil = [];
     const grille = h('div', { class: 'grille' });
@@ -43,19 +43,7 @@ export async function afficher(conteneur, params) {
     conteneur.append(grille);
   }
 
-  if (params[0] === 'nouveau') { history.replaceState(null, '', '#/parfums'); setTimeout(ajouter, 50); }
-}
-
-async function ajouter() {
-  const choix = await choisir({
-    titre: 'Ajouter un parfum',
-    choix: [
-      { label: 'Depuis Fragrantica (captures d\'écran)', valeur: 'fragrantica' },
-      { label: 'À la main', valeur: 'main', secondaire: true },
-    ],
-  });
-  if (choix === 'main') ouvrirFicheParfum(null);
-  if (choix === 'fragrantica') (await import('./fragrantica.js')).importerFiche();
+  if (params[0]) { history.replaceState(null, '', '#/parfums'); setTimeout(() => ouvrirFicheParfum(params[0]), 50); }
 }
 
 async function suggestionsNotes() {
@@ -65,9 +53,8 @@ async function suggestionsNotes() {
 }
 
 export async function ouvrirFicheParfum(id) {
-  let parfum = id ? await db.lire('parfums', id) : null;
-  const nouveau = !parfum;
-  if (!parfum) parfum = { nom: '', marque: '', accords: [], notesTete: [], notesCoeur: [], notesFond: [], saisons: [], moments: [], occasions: [], spraysParPort: 3 };
+  const parfum = await db.lire('parfums', id);
+  if (!parfum) { toast('Parfum introuvable.'); return null; }
   const [journal, reglages, notes] = await Promise.all([db.tous('journal'), db.reglages(), suggestionsNotes()]);
   let nouvellePhoto = null;
 
@@ -87,21 +74,18 @@ export async function ouvrirFicheParfum(id) {
     spraysParPort: saisie({ value: String(parfum.spraysParPort || 3), inputmode: 'numeric' }),
     notes: h('textarea', { rows: 3 }, parfum.notes || ''),
   };
-  const accords = etiquettes(parfum.accords, Object.values(TRADUCTION_ACCORDS), { placeholder: 'Ajouter un accord' });
+  const accords = etiquettes(parfum.accords, ACCORDS_DE_BASE, { placeholder: 'Ajouter un accord' });
   const tete = etiquettes(parfum.notesTete, notes);
   const coeur = etiquettes(parfum.notesCoeur, notes);
   const fond = etiquettes(parfum.notesFond, notes);
   const saisons = puces(Object.entries(LIBELLES.saison), parfum.saisons || [], { classe: 'enveloppe' });
   const moments = puces(Object.entries(LIBELLES.moment), parfum.moments || [], { classe: 'enveloppe' });
   const occasions = puces(Object.entries(LIBELLES.occasion), parfum.occasions || [], { classe: 'enveloppe' });
-  const niveauInitial = h('input', { type: 'range', min: 0, max: 100, step: 5, value: 100, 'aria-label': 'Niveau actuel' });
-  const affNiveau = h('strong', {}, '100 %');
-  niveauInitial.addEventListener('input', () => { affNiveau.textContent = niveauInitial.value + ' %'; });
 
   const photo = selecteurPhoto({ photoId: parfum.photoId, astuce: 'parfum', onChange: ({ photo: p }) => { nouvellePhoto = p; } });
 
   const stats = [];
-  if (!nouveau) {
+  {
     const ports = portsParfum(parfum.id, journal).length;
     const dernier = dernierPort(parfum.id, journal, 'parfumId');
     const cs = coutParSpray(parfum, reglages);
@@ -116,7 +100,7 @@ export async function ouvrirFicheParfum(id) {
     manque,
     h('div', { class: 'ligne-boutons' },
       h('button', { type: 'button', class: 'bouton secondaire', onclick: () => majNiveau(parfum, n, () => { panneau.fermer(); setTimeout(() => ouvrirFicheParfum(parfum.id), 250); }) }, 'Mettre à jour le niveau'),
-      h('button', { type: 'button', class: 'bouton secondaire', onclick: async () => { panneau.fermer(); (await import('./fragrantica.js')).importerFiche({ parfumCible: parfum }); } }, 'Compléter avec Fragrantica')));
+      h('span', { class: 'aide' }, 'id dans le Sheet : ' + parfum.id)));
   }
 
   async function enregistrer() {
@@ -143,7 +127,6 @@ export async function ouvrirFicheParfum(id) {
       spraysParPort: sprays,
       notes: f.notes.value.trim() || undefined,
     };
-    if (nouveau) maj.niveauReference = { pourcent: Number(niveauInitial.value), date: new Date().toISOString() };
     try {
       const ops = [];
       if (nouvellePhoto) {
@@ -154,7 +137,7 @@ export async function ouvrirFicheParfum(id) {
       ops.push({ store: 'parfums', objet: maj });
       await db.ecrireLot(ops);
       panneau.fermer();
-      toast(nouveau ? 'Parfum ajouté' : 'Modifications enregistrées');
+      toast('Modifications enregistrées');
       rafraichir();
     } catch (e) { erreur(e); }
   }
@@ -173,7 +156,7 @@ export async function ouvrirFicheParfum(id) {
   }
 
   const panneau = ouvrirPanneau({
-    titre: nouveau ? 'Nouveau parfum' : parfum.nom,
+    titre: parfum.nom,
     plein: true,
     contenu: [
       photo,
@@ -181,7 +164,6 @@ export async function ouvrirFicheParfum(id) {
       h('div', { class: 'grille-champs' }, champ('Marque', f.marque), champ('Nom', f.nom)),
       h('div', { class: 'grille-champs' }, champ('Concentration', f.concentration), champ('Contenance (ml)', f.contenanceMl)),
       h('div', { class: 'grille-champs' }, champ('Prix (€)', f.prix), champ('Date d\'achat', f.dateAchat)),
-      nouveau ? h('div', { class: 'champ' }, h('span', { class: 'champ-label' }, 'Niveau actuel du flacon : ', affNiveau), niveauInitial) : null,
       h('div', { class: 'grille-champs' }, champ('Magasin', f.magasin), champ('Sprays par port', f.spraysParPort)),
       h('div', { class: 'grille-champs' }, champ('Public', f.public), champ('Famille', f.famille)),
       champ('Groupe olfactif', f.groupeOlfactif),
@@ -195,9 +177,9 @@ export async function ouvrirFicheParfum(id) {
       h('div', { class: 'champ' }, h('span', { class: 'champ-label' }, 'Occasions'), occasions.element),
       champ('Notes personnelles', f.notes),
       parfum.ficheSource ? h('details', {}, h('summary', { class: 'bouton lien' }, 'Texte de la fiche importée (' + dateFr(parfum.ficheSource.date) + ')'), h('pre', { class: 'texte-brut' }, parfum.ficheSource.texte)) : null,
-      nouveau ? null : h('button', { type: 'button', class: 'bouton danger plein', style: { marginTop: '10px' }, onclick: supprimerParfum }, 'Supprimer'),
+      h('button', { type: 'button', class: 'bouton danger plein', style: { marginTop: '10px' }, onclick: supprimerParfum }, 'Supprimer'),
     ],
-    pied: [h('button', { type: 'button', class: 'bouton principal', onclick: enregistrer }, nouveau ? 'Ajouter' : 'Enregistrer')],
+    pied: [h('button', { type: 'button', class: 'bouton principal', onclick: enregistrer }, 'Enregistrer')],
   });
   return panneau;
 }

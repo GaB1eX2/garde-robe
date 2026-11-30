@@ -53,57 +53,50 @@ await etape('ouverture', async () => {
   // Masque l'invitation à installer (le test tourne dans le navigateur)
   await page.click('.bandeau [aria-label=Masquer]');
 });
-await etape('ajout d\'un article', async () => {
-  await page.goto(base + '#/garde-robe/nouveau');
-  await page.waitForSelector('.panneau input[type=text]');
-  await page.fill('.panneau input[type=text]', 'Chemise de test');
+await etape('import CSV des vêtements (fichier)', async () => {
+  await page.goto(base + '#/importer');
+  const [choix] = await Promise.all([page.waitForEvent('filechooser'), page.click('text=Importer le fichier CSV >> nth=0')]);
+  await choix.setFiles(join(racine, 'tests/csv/vetements.csv'));
+  await page.waitForSelector('text=Lignes refusées');
+  await page.click('.panneau-pied .bouton');
+  await page.waitForFunction(() => document.querySelectorAll('.vue-garde-robe .tuile').length === 4);
+});
+await etape('photo ajoutée dans la fiche, conservée au rechargement', async () => {
+  await page.click('.tuile');
   await page.setInputFiles('.panneau input[type=file]', join(racine, 'icon-512.png'));
   await page.waitForSelector('.photo-apercu img');
   await page.waitForTimeout(300);
   await page.click('.panneau-pied .bouton');
-  await page.waitForSelector('.tuile');
-});
-await etape('rechargement : l\'article est toujours là', async () => {
+  await page.waitForTimeout(400);
   await page.reload();
-  await page.waitForSelector('.tuile .nom');
-  const t = await page.textContent('.tuile .nom');
-  if (t !== 'Chemise de test') throw new Error('article absent');
   await page.waitForSelector('.tuile img[src^="blob:"]');
 });
-await etape('import d\'un ticket collé', async () => {
+await etape('réimport collé : rien ne change, photo gardée', async () => {
   await page.goto(base + '#/importer');
-  await page.click('text=Coller du texte');
-  await page.fill('.panneau textarea', await readFile(join(racine, 'tests/factures/3-celio-ticket.txt'), 'utf8'));
-  await page.click('text=Analyser');
-  await page.waitForSelector('.carte-brouillon');
-  await page.click('text=Tout valider');
-  await page.waitForFunction(() => document.querySelectorAll('.tuile').length === 3);
+  await page.click('text=Coller depuis le Sheet >> nth=0');
+  await page.fill('.panneau textarea', await readFile(join(racine, 'tests/csv/vetements-colle.tsv'), 'utf8'));
+  await page.click('text=Vérifier');
+  await page.waitForSelector('text=Rien à importer');
+  await page.click('.panneau [aria-label=Fermer]');
+  await page.goto(base + '#/garde-robe');
+  await page.waitForSelector('.tuile img[src^="blob:"]');
 });
-await etape('doublon détecté', async () => {
+await etape('parfums CSV, tenue et port', async () => {
   await page.goto(base + '#/importer');
-  await page.click('text=Coller du texte');
-  await page.fill('.panneau textarea', await readFile(join(racine, 'tests/factures/3-celio-ticket.txt'), 'utf8'));
-  await page.click('text=Analyser');
-  await page.waitForSelector('text=Facture déjà importée');
-  await page.click('.panneau-pied >> text=Annuler');
-});
-await etape('parfum, tenue et port', async () => {
-  await page.goto(base + '#/importer');
-  await page.click('text=Coller du texte');
-  await page.fill('.panneau textarea', await readFile(join(racine, 'tests/factures/2-sephora.txt'), 'utf8'));
-  await page.click('text=Analyser');
-  await page.click('text=Tout valider');
+  const [choix] = await Promise.all([page.waitForEvent('filechooser'), page.click('text=Importer le fichier CSV >> nth=1')]);
+  await choix.setFiles(join(racine, 'tests/csv/parfums.csv'));
+  await page.click('.panneau-pied .bouton');
   await page.waitForSelector('.vue-parfums .tuile');
   await page.goto(base + '#/composer');
   await page.waitForSelector('.compositeur');
-  await page.selectOption('.compositeur select', { index: 1 });
+  await page.selectOption('.compositeur select', 'P001');
   await page.click('text=Je la porte aujourd\'hui');
   await page.waitForSelector('.panneau-pied >> text=Enregistrer');
   await page.click('.panneau-pied >> text=Enregistrer');
   await page.waitForTimeout(500);
   await page.goto(base + '#/parfums');
   const detail = await page.textContent('.vue-parfums .tuile .detail');
-  if (!/99,7\s%/.test(detail)) throw new Error('niveau inattendu : ' + detail);
+  if (!/79,7\s%/.test(detail)) throw new Error('niveau inattendu : ' + detail);
 });
 await etape('écrans tenues, journal, bilan, réglages', async () => {
   for (const r of ['tenues', 'journal', 'bilan', 'reglages']) {

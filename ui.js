@@ -309,6 +309,27 @@ export function vignette(photoId, { alt = '', remplacement = null } = {}) {
   return boite;
 }
 
+// Donne un fichier à l'utilisateur : menu de partage (Enregistrer dans Fichiers), sinon téléchargement.
+// Renvoie false si l'utilisateur a annulé.
+export async function partagerFichier(nom, contenu, type) {
+  const fichier = new File([contenu], nom, { type });
+  if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
+    try {
+      await navigator.share({ files: [fichier], title: nom });
+      return true;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return false;
+    }
+  }
+  const url = URL.createObjectURL(fichier);
+  const a = h('a', { href: url, download: nom });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return true;
+}
+
 // Lecture d'un fichier choisi par l'utilisateur
 export function choisirFichier({ accept = '*/*', multiple = false } = {}) {
   return new Promise((ok) => {
