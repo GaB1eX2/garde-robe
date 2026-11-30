@@ -40,10 +40,10 @@ Si le bouton **Add file** n'apparaît pas : dans Safari, touche **aA** dans la b
 
 Le détail des colonnes est dans **MODELE-CSV.md**.
 
-1. Crée un Google Sheet avec deux onglets, **Vêtements** et **Parfums**, dont la première ligne reprend les colonnes du modèle (fichiers `modele-vetements.csv` et `modele-parfums.csv`, aussi dans l'app : Importer › Télécharger le modèle).
+1. Crée un Google Sheet avec trois onglets, **Vêtements**, **Parfums** et **Tenues**, dont la première ligne reprend les colonnes du modèle (fichiers `modele-vetements.csv`, `modele-parfums.csv` et `modele-tenues.csv`, aussi dans l'app : Importer › Télécharger le modèle).
 2. Donne à chaque ligne un `id` fixe (`V001`, `V002`… ; `P001`… pour les parfums) et ne le change plus.
 3. Dans l'app Google Sheets, sélectionne tout l'onglet (en-têtes compris) et touche **Copier**.
-4. Dans Garde-robe : **Importer › Coller depuis le Sheet** (Vêtements ou Parfums), vérifie le résumé, puis **Importer**.
+4. Dans Garde-robe : **Importer › Coller depuis le Sheet**, dans cet ordre : Vêtements, Parfums, puis Tenues. Vérifie le résumé, puis **Importer**.
 5. Ajoute les photos dans l'app : touche un vêtement › Photo (ou colle une image détourée).
 
 Quand tu modifies le Sheet, recommence les étapes 3 et 4 : les fiches sont mises à jour sans doublon, et les photos, le journal et les tenues sont gardés.

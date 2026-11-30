@@ -1,8 +1,8 @@
 # Modèle du Google Sheet (import CSV)
 
-Deux onglets, un par fichier : **Vêtements** et **Parfums**. La **première ligne** de chaque onglet contient les noms de colonnes ci-dessous, écrits exactement ainsi (l'ordre des colonnes n'a pas d'importance, les colonnes vides peuvent rester vides).
+Trois onglets, un par fichier : **Vêtements**, **Parfums** et **Tenues**. La **première ligne** de chaque onglet contient les noms de colonnes ci-dessous, écrits exactement ainsi (l'ordre des colonnes n'a pas d'importance, les colonnes vides peuvent rester vides).
 
-Fichiers modèles vides : `modele-vetements.csv` et `modele-parfums.csv` (aussi téléchargeables dans l'app, onglet Importer). Dans Google Sheets : Fichier › Importer › Importer › choisir le fichier › Remplacer la feuille actuelle.
+Fichiers modèles vides : `modele-vetements.csv`, `modele-parfums.csv` et `modele-tenues.csv` (aussi téléchargeables dans l'app, onglet Importer). Dans Google Sheets : Fichier › Importer › Importer › choisir le fichier › Remplacer la feuille actuelle.
 
 ## Règles communes
 
@@ -75,6 +75,34 @@ Exemple :
 ```csv
 id,nom,marque,concentration,contenance_ml,prix,date_achat,magasin,niveau,sprays_par_port,public,groupe_olfactif,famille,accords,notes_tete,notes_coeur,notes_fond,annee,nez,saisons,moments,occasions,notes
 P001,Sauvage,Dior,EDP,100,"129,00",02/11/2026,Sephora,80,3,homme,Aromatic Fougere,aromatique,"frais, épicé frais, ambré","bergamote, poivre","lavande, géranium","ambroxan, vanille",2018,François Demachy,"automne, hiver","jour, soir",quotidien,
+```
+
+## Onglet Tenues
+
+Des compositions toutes faites (par exemple proposées par Claude pendant la saisie des vêtements). Les pièces sont désignées par leur **id** de l'onglet Vêtements, le parfum par son id de l'onglet Parfums. Un nom exact marche aussi s'il est unique, mais l'id est plus sûr.
+
+| Colonne | Contenu | Valeurs possibles |
+|---|---|---|
+| `id` | Identifiant fixe de la tenue | ex. `T001` |
+| `nom` | Nom de la tenue | ex. `Bureau décontracté` |
+| `veste` | id de la veste (facultatif) | `V012`, ou `aucun` pour la retirer |
+| `haut` | id du haut | `V001` |
+| `bas` | id du bas | `V002` |
+| `chaussures` | id des chaussures | `V005` |
+| `accessoires` | ids des accessoires | `V006, V007` |
+| `parfum` | id du parfum (facultatif) | `P001`, ou `aucun` |
+| `saisons` | Saisons | `printemps`, `été`, `automne`, `hiver`, ou `toutes` |
+| `occasions` | Occasions | `quotidien`, `travail`, `soirée`, `sport`, `cérémonie` |
+| `favori` | Tenue favorite | `oui`, `non` |
+| `notes` | Remarques | texte libre |
+
+**Importe les tenues en dernier**, après les vêtements et les parfums : l'app vérifie que chaque id existe et que la pièce est bien de la bonne catégorie (un pull dans la colonne `bas` est signalé). L'image de chaque tenue est créée à l'import avec les photos des pièces.
+
+Exemple :
+
+```csv
+id,nom,veste,haut,bas,chaussures,accessoires,parfum,saisons,occasions,favori,notes
+T001,Bureau décontracté,,V001,V002,V003,,P001,"printemps, été",travail,oui,
 ```
 
 ## Importer dans l'app

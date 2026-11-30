@@ -10,6 +10,9 @@
 - **V2** (30/11/2026, demande de l'utilisateur) : ces imports et l'ajout manuel sont **retirés**. Une seule source :
   le CSV du Google Sheet (fichier ou cellules collées). pdf.js et Tesseract.js sont retirés du dépôt (app : 0,2 Mo).
 
+- **V2.1** : onglet **Tenues** importé en CSV (pièces et parfum par id, ou par nom exact unique), image de la tenue
+  générée à l'import. À importer après les vêtements et les parfums.
+
 ## Vérifications
 - `node --test tests/` : import CSV (lecture, prix/dates, modèles, vêtements, réimport, parfums), calculs, sauvegarde.
 - `node tests/fumee.mjs` (Chromium à la taille d'un iPhone XR) : import CSV par fichier, photo ajoutée et gardée,
@@ -21,6 +24,8 @@
 - **Import CSV, clé `id`** : fournie par l'utilisateur et stable ; elle devient l'id de la fiche dans IndexedDB.
   Id inconnu = création ; id connu = mise à jour ; **cellule vide = pas de changement** ; ligne retirée du Sheet =
   rien n'est supprimé. Les photos, le journal, les tenues et le niveau des parfums ne viennent jamais du CSV.
+- **Tenues CSV** : une pièce introuvable ou rangée dans une autre catégorie donne un avertissement ; « aucun » retire
+  une pièce ou le parfum.
 - **Colonne `niveau` des parfums** : lue seulement à la création (ensuite l'app gère le niveau).
 - **Coller depuis le Sheet** : les cellules copiées arrivent séparées par des tabulations ; le lecteur détecte
   virgule, point-virgule ou tabulation sur la ligne d'en-tête.

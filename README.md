@@ -19,9 +19,9 @@ Tous les fichiers servis sont à la racine (l'envoi de dossiers vers GitHub depu
 | `format.js` | Formats français (29,99 € ; 29/11/2026) et libellés |
 | `db.js` | IndexedDB : wrapper à promesses, schéma versionné et migrations |
 | `images.js` | Redimensionnement, compression, vignettes, couleur dominante, vignette composée des tenues |
-| `csv.js` | **Module pur** : lecture des CSV (ou des cellules collées), conversion et fusion par `id` (`preparerImportVetements`, `preparerImportParfums`) |
+| `csv.js` | **Module pur** : lecture des CSV (ou des cellules collées), conversion et fusion par `id` (`preparerImportVetements`, `preparerImportParfums`, `preparerImportTenues`) |
 | `dictionnaires.js` | Catégories, couleurs (liste fermée et synonymes), notes et accords de base |
-| `modele-vetements.csv`, `modele-parfums.csv` | Modèles vides (en-têtes) à importer dans Google Sheets |
+| `modele-vetements.csv`, `modele-parfums.csv`, `modele-tenues.csv` | Modèles vides (en-têtes) à importer dans Google Sheets |
 | `calculs.js` | **Module pur** : coût par port, coût par spray, niveau estimé, dormants, statistiques |
 | `sauvegarde.js` | **Module pur** : export / import JSON, validation, fusion |
 | `vue-*.js` | Un module par écran : accueil, garde-robe, importer, parfums, tenues, compositeur, journal, bilan, réglages |

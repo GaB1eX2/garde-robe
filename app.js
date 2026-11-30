@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { h, vider, icone, definirRafraichissement, fermerTousPanneaux, ouvrirPanneau, erreur, boutonIcone } from './ui.js';
 
-export const VERSION = '2.0.0 (cache v2)';
+export const VERSION = '2.1.0 (cache v3)';
 
 const ROUTES = {
   'accueil': { module: './vue-accueil.js', onglet: null },

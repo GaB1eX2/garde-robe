@@ -98,6 +98,14 @@ await etape('parfums CSV, tenue et port', async () => {
   const detail = await page.textContent('.vue-parfums .tuile .detail');
   if (!/79,7\s%/.test(detail)) throw new Error('niveau inattendu : ' + detail);
 });
+await etape('import des tenues collées (vignette générée)', async () => {
+  await page.goto(base + '#/importer');
+  await page.click('text=Coller depuis le Sheet >> nth=2');
+  await page.fill('.panneau textarea', 'id\tnom\thaut\tbas\tparfum\tfavori\nT001\tBureau\tV001\tV002\tP001\toui');
+  await page.click('text=Vérifier');
+  await page.click('.panneau-pied .bouton');
+  await page.waitForSelector('.vue-tenues .tuile img[src^="blob:"]');
+});
 await etape('écrans tenues, journal, bilan, réglages', async () => {
   for (const r of ['tenues', 'journal', 'bilan', 'reglages']) {
     await page.goto(base + '#/' + r);

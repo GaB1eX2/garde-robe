@@ -91,3 +91,30 @@ test('Parfums : import, concentration abrégée, niveau initial, listes de notes
   const r2 = preparerImportParfums(lire('parfums.csv'), [{ ...sauvage, niveauReference: { pourcent: 42, date: 'x' } }, bois]);
   assert.equal(r2.inchanges, 2);
 });
+
+test('Tenues : pièces par id ou par nom, parfum, favori, avertissements', async () => {
+  const { preparerImportTenues } = await import('../csv.js');
+  const articles = [
+    { id: 'V001', nom: 'Chemise oxford', categorie: 'haut' }, { id: 'V002', nom: 'Jean slim noir', categorie: 'bas' },
+    { id: 'V005', nom: 'Baskets blanches', categorie: 'chaussures' }, { id: 'V006', nom: 'Ceinture cuir', categorie: 'accessoire' },
+    { id: 'V007', nom: 'Montre', categorie: 'accessoire' },
+  ];
+  const parfums = [{ id: 'P001', nom: 'Sauvage' }];
+  const r = preparerImportTenues(lire('tenues.csv'), [], { articles, parfums });
+  assert.equal(r.erreurs.length, 0);
+  assert.equal(r.nouveaux, 2);
+  const [t1, t2] = r.aEcrire;
+  assert.deepEqual(t1.pieces, { accessoires: ['V006', 'V007'], haut: 'V001', bas: 'V002', chaussures: 'V005' });
+  assert.equal(t1.parfumId, 'P001');
+  assert.equal(t1.favori, true);
+  assert.deepEqual(t1.saisons, ['printemps', 'ete']);
+  assert.equal(t2.pieces.haut, 'V001'); // retrouvé par son nom
+  assert.equal(t2.pieces.bas, undefined);
+  assert.ok(r.avertissements.some((a) => a.ligne === 3 && /V099/.test(a.message)));
+  // Réimport : cellules vides sans effet, « aucun » retire la pièce
+  const r2 = preparerImportTenues('id,nom,veste,parfum\nT001,,,aucun', [{ ...t1, vignetteId: 'img' }], { articles, parfums });
+  assert.equal(r2.misAJour, 1);
+  assert.equal(r2.aEcrire[0].parfumId, null);
+  assert.equal(r2.aEcrire[0].pieces.haut, 'V001');
+  assert.equal(r2.aEcrire[0].vignetteId, 'img');
+});

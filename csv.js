@@ -7,6 +7,8 @@ export const COLONNES_VETEMENTS = ['id', 'nom', 'categorie', 'marque', 'couleurs
 export const COLONNES_PARFUMS = ['id', 'nom', 'marque', 'concentration', 'contenance_ml', 'prix', 'date_achat', 'magasin', 'niveau', 'sprays_par_port',
   'public', 'groupe_olfactif', 'famille', 'accords', 'notes_tete', 'notes_coeur', 'notes_fond', 'annee', 'nez', 'saisons', 'moments', 'occasions', 'notes'];
 
+export const COLONNES_TENUES = ['id', 'nom', 'veste', 'haut', 'bas', 'chaussures', 'accessoires', 'parfum', 'saisons', 'occasions', 'favori', 'notes'];
+
 export function modeleCSV(colonnes) {
   return colonnes.join(',') + '\n';
 }
@@ -22,7 +24,7 @@ const ALIAS = {
   niveau_pourcent: 'niveau', niveau_actuel: 'niveau',
   sprays: 'sprays_par_port', groupe: 'groupe_olfactif',
   tete: 'notes_tete', notes_de_tete: 'notes_tete', coeur: 'notes_coeur', notes_de_coeur: 'notes_coeur', fond: 'notes_fond', notes_de_fond: 'notes_fond',
-  annee_de_sortie: 'annee', parfumeur: 'nez', commentaire: 'notes', commentaires: 'notes', remarques: 'notes',
+  annee_de_sortie: 'annee', parfum_id: 'parfum', haut_id: 'haut', bas_id: 'bas', veste_id: 'veste', chaussures_id: 'chaussures', accessoire: 'accessoires', favorite: 'favori', parfumeur: 'nez', commentaire: 'notes', commentaires: 'notes', remarques: 'notes',
 };
 
 function cleColonne(intitule) {
@@ -267,4 +269,62 @@ export function preparerImportParfums(texteCSV, existants = [], maintenant = new
     if (c.occasions) champs.occasions = listeFermee(c.occasions, V_OCCASIONS, 'occasion', avertir);
     return champs;
   }, { marque: '', accords: [], notesTete: [], notesCoeur: [], notesFond: [], saisons: [], moments: [], occasions: [], spraysParPort: 3 });
+}
+
+// ---------- Tenues ----------
+
+const EMPLACEMENTS = ['veste', 'haut', 'bas', 'chaussures'];
+
+// Retrouve une fiche par son id, sinon par son nom exact (sans accents ni majuscules) s'il est unique
+function resoudre(valeur, fiches) {
+  const v = String(valeur).trim();
+  const parId = fiches.find((f) => f.id === v) || fiches.find((f) => simplifier(f.id) === simplifier(v));
+  if (parId) return parId;
+  const parNom = fiches.filter((f) => simplifier(f.nom) === simplifier(v));
+  return parNom.length === 1 ? parNom[0] : null;
+}
+
+// references : { articles, parfums } déjà dans l'app (importer les vêtements et parfums d'abord)
+export function preparerImportTenues(texteCSV, existants = [], { articles = [], parfums = [] } = {}) {
+  return preparer(texteCSV, existants, COLONNES_TENUES, (c, avertir, existant) => {
+    const champs = { nom: texte(c.nom), notes: texte(c.notes) };
+    const pieces = existant ? { ...existant.pieces, accessoires: [...((existant.pieces || {}).accessoires || [])] } : { accessoires: [] };
+    let changePieces = false;
+    const piece = (valeur, emplacement) => {
+      const a = resoudre(valeur, articles);
+      if (!a) { avertir(`${emplacement} « ${valeur} » introuvable dans la garde-robe (importe d'abord les vêtements)`); return null; }
+      const attendu = emplacement === 'accessoire' ? 'accessoire' : emplacement;
+      if (a.categorie !== attendu) avertir(`${emplacement} « ${valeur} » est rangé en « ${a.categorie} » dans la garde-robe`);
+      return a.id;
+    };
+    for (const e of EMPLACEMENTS) {
+      if (!c[e]) continue;
+      changePieces = true;
+      if (/^(-|aucun|aucune|non|rien)$/i.test(c[e])) { delete pieces[e]; continue; }
+      const id = piece(c[e], e);
+      if (id) pieces[e] = id; else delete pieces[e];
+    }
+    if (c.accessoires) {
+      changePieces = true;
+      pieces.accessoires = /^(-|aucun|aucune|non|rien)$/i.test(c.accessoires) ? []
+        : [...new Set(lireListe(c.accessoires).map((x) => piece(x, 'accessoire')).filter(Boolean))];
+    }
+    if (changePieces || !existant) champs.pieces = pieces;
+    if (!existant && !EMPLACEMENTS.some((e) => pieces[e]) && !pieces.accessoires.length) avertir('aucune pièce reconnue dans cette tenue');
+    if (c.parfum) {
+      if (/^(-|aucun|aucune|non|rien)$/i.test(c.parfum)) champs.parfumId = null;
+      else {
+        const p = resoudre(c.parfum, parfums);
+        if (p) champs.parfumId = p.id; else avertir(`parfum « ${c.parfum} » introuvable (importe d'abord les parfums)`);
+      }
+    }
+    if (c.saisons) champs.saisons = listeFermee(c.saisons, V_SAISONS, 'saison', avertir, true);
+    if (c.occasions) champs.occasions = listeFermee(c.occasions, V_OCCASIONS, 'occasion', avertir);
+    if (c.favori) {
+      if (/^(oui|o|vrai|true|x|1|yes|♥|❤️?)$/i.test(c.favori.trim())) champs.favori = true;
+      else if (/^(non|n|faux|false|0|no)$/i.test(c.favori.trim())) champs.favori = false;
+      else avertir(`favori « ${c.favori} » : écris oui ou non`);
+    }
+    return champs;
+  }, { pieces: { accessoires: [] }, saisons: [], occasions: [], favori: false });
 }
