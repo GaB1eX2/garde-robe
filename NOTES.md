@@ -18,6 +18,10 @@
   « Lessive faite ». Sous-vêtements retirés de l'app (refusés à l'import) ; **chaussettes** = catégorie à part,
   emplacement facultatif des tenues. L'app s'ouvre sur Tenues.
 
+- **V2.3** : **météo** Open-Meteo (`meteo.js`), facultative (Réglages › Météo). Seule exception assumée à la règle
+  « rien ne quitte le téléphone », acceptée par l'utilisateur : nom de la ville cherchée, puis position arrondie au
+  dixième de degré (~10 km). Une prévision par jour, mise en cache ; hors ligne, retour à la saison.
+
 ## Vérifications
 - `node --test tests/` : import CSV (lecture, prix/dates, modèles, vêtements, réimport, parfums), calculs, sauvegarde.
 - `node tests/fumee.mjs` (Chromium à la taille d'un iPhone XR) : import CSV par fichier, photo ajoutée et gardée,
@@ -35,6 +39,13 @@
   reposées +, un peu de hasard), sinon tenue composée avec la pièce la plus reposée par emplacement ; veste seulement
   en automne et en hiver. La proposition est gardée pour la journée (`reglages.tenueDuJour`). Pas de couleurs ni de
   météo pour l'instant. Rien n'est noté dans le journal sans « Je la porte ».
+- **Règles météo** (`suggestion.js`) : chaud = max ≥ 25° ; doux = max ≥ 20° ; frais = max < 15° ou min < 7° ;
+  froid = max < 9° ; pluie = code de pluie ou probabilité ≥ 50 %. Veste requise si frais/pluie/neige, retirée si doux
+  et sec. Pièces écartées : pulls, bottes et doudounes s'il fait chaud ; shorts, sandales, débardeurs s'il fait froid ;
+  sandales, daim, toile sous la pluie. Bonus : imperméable sous la pluie, manteau et pull s'il fait froid. Les saisons
+  acceptées s'élargissent selon la température (journée chaude en avril → pièces d'été acceptées).
+- **Open-Meteo non joignable depuis l'environnement de développement** (proxy) : codé sur le format documenté, testé
+  avec des réponses simulées (tests/meteo.test.mjs, tests/fumee.mjs). À vérifier sur l'iPhone.
 - **Compteur de lavage** : ports depuis `laveLe` (posé par « Lessive faite » ou quand une pièce repasse en propre),
   sinon depuis l'arrivée de la pièce dans l'app. Supprimer un port ne remet pas une pièce en propre.
 - **Colonne `niveau` des parfums** : lue seulement à la création (ensuite l'app gère le niveau).

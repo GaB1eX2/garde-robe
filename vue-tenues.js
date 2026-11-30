@@ -5,7 +5,8 @@ import { LIBELLES, pluriel } from './format.js';
 import { aujourdhuiISO } from './calculs.js';
 import { remplacementArticle } from './vue-garde-robe.js';
 import { ouvrirEditeurPort, enregistrerPort } from './vue-journal.js';
-import { proposerTenue, disponibilite } from './suggestion.js';
+import { proposerTenue, disponibilite, inadaptee } from './suggestion.js';
+import { chargerPrevision, conditions, resumeMeteo } from './meteo.js';
 import { spraysParPort } from './calculs.js';
 import { oublierPhoto } from './images.js';
 
@@ -118,31 +119,46 @@ async function carteDuJour({ tenues, journal, articles, parfums }) {
   const miniatures = (ids) => h('div', { class: 'mini-vignettes' }, ids.map((id) => parId.get(id)).filter(Boolean)
     .map((a) => vignette(a.photoId, { alt: a.nom, remplacement: remplacementArticle(a) })));
 
+  // Météo du jour (si une ville est réglée) : en cache pour la journée, chargée en arrière-plan sinon
+  const lieu = reglages.meteoLieu;
+  let meteo = null;
+  let ligneMeteo = null;
+  if (lieu) {
+    const cache = reglages.meteoDuJour;
+    if (cache && cache.date === aujourdhui && cache.lieu === lieu.nom) meteo = cache;
+    else chargerMeteoDuJour(lieu, aujourdhui);
+    ligneMeteo = h('p', { class: 'ligne-meteo' }, meteo ? `${resumeMeteo(meteo)} · ${lieu.nom.split(',')[0]}` : (etatMeteo.erreur === aujourdhui + lieu.nom ? 'Météo indisponible (hors ligne ?) : choix selon la saison' : 'Chargement de la météo…'));
+  }
+
   // Déjà noté aujourd'hui
   const duJour = journal.filter((j) => j.date === aujourdhui);
   if (duJour.length) {
     const port = duJour[duJour.length - 1];
     const parfum = parfumParId.get(port.parfumId);
-    carte.append(h('h2', {}, 'Aujourd\'hui ✓'), miniatures(port.articleIds || []),
+    carte.append(h('h2', {}, 'Aujourd\'hui ✓'), ligneMeteo, miniatures(port.articleIds || []),
       h('p', { class: 'aide' }, (port.articleIds || []).map((id) => (parId.get(id) || {}).nom).filter(Boolean).join(', ') + (parfum ? ' · ' + parfum.nom : '')),
       h('div', { class: 'ligne-boutons' }, h('button', { type: 'button', class: 'bouton secondaire', onclick: () => ouvrirEditeurPort(port) }, 'Modifier')), lessive);
     return carte;
   }
   if (!articles.length) return h('div');
 
-  // Proposition du jour : gardée toute la journée, recalculée si une pièce n'est plus disponible
+  const cleMeteo = meteo ? `${meteo.date}:${Math.round(meteo.tmin)}:${Math.round(meteo.tmax)}:${meteo.pluie}` : '';
+  const cond = conditions(meteo);
+
+  // Proposition du jour : gardée toute la journée, recalculée si une pièce n'est plus disponible ou si la météo arrive
   let prop = reglages.tenueDuJour && reglages.tenueDuJour.date === aujourdhui ? reglages.tenueDuJour : null;
-  const valide = prop && prop.pieces && idsDe(prop.pieces).every((id) => parId.has(id) && disponibilite(parId.get(id), journal, reglages, aujourdhui).ok);
+  const valide = prop && prop.pieces && prop.cleMeteo === cleMeteo
+    && idsDe(prop.pieces).every((id) => parId.has(id) && disponibilite(parId.get(id), journal, reglages, aujourdhui).ok && !inadaptee(parId.get(id), cond));
   if (!valide) {
     const exclues = prop ? prop.exclues || [] : [];
-    const p = proposerTenue({ articles, tenues, parfums, journal, reglages, aujourdhui, exclure: exclues });
-    prop = { ...p, date: aujourdhui, exclues };
+    const p = proposerTenue({ articles, tenues, parfums, journal, reglages, aujourdhui, meteo, exclure: exclues });
+    prop = { ...p, date: aujourdhui, exclues, cleMeteo };
     await db.majReglages({ tenueDuJour: prop });
   }
 
   if (!prop.pieces) {
     const noms = { haut: 'haut', bas: 'bas', chaussures: 'chaussures' };
-    carte.append(h('h2', {}, 'Aujourd\'hui'),
+    carte.append(h('h2', {}, 'Aujourd\'hui'), ligneMeteo,
       h('p', {}, `Pas de tenue possible : aucun ${prop.manque.map((m) => noms[m] || m).join(' ni ')} propre et disponible.`),
       h('p', { class: 'aide' }, 'Les pièces au sale, portées hier ou qui ont atteint leur nombre de ports reviennent après la lessive.'), lessive);
     return carte;
@@ -163,9 +179,11 @@ async function carteDuJour({ tenues, journal, articles, parfums }) {
   };
   carte.append(
     h('h2', {}, 'Aujourd\'hui'),
+    ligneMeteo,
     h('p', { class: 'aide' }, prop.source === 'tenue' ? 'Tenue proposée : ' + prop.nom : 'Tenue composée avec tes pièces les plus reposées'),
     miniatures(ids),
     h('p', {}, ids.map((id) => parId.get(id).nom).join(', ')),
+    (prop.notes || []).length ? h('p', { class: 'aide' }, prop.notes.join(' · ')) : null,
     parfum ? h('p', { class: 'aide' }, 'Parfum : ' + (parfum.marque ? parfum.marque + ' ' : '') + parfum.nom) : null,
     prop.manque && prop.manque.length ? h('p', { class: 'aide' }, 'Manque : ' + prop.manque.join(', ') + ' (rien de propre et disponible).') : null,
     h('div', { class: 'pile-boutons' },
@@ -184,4 +202,20 @@ async function faireLessive(sales) {
   await db.ecrireLot(sales.map((a) => ({ store: 'articles', objet: { ...a, statut: 'propre', laveLe: maintenant } })));
   toast('Tout est propre');
   rafraichir();
+}
+
+// Chargement de la météo en arrière-plan (une tentative par jour et par lieu), puis nouvel affichage
+const etatMeteo = { enCours: false, erreur: null };
+async function chargerMeteoDuJour(lieu, aujourdhui) {
+  if (etatMeteo.enCours || etatMeteo.erreur === aujourdhui + lieu.nom) return;
+  etatMeteo.enCours = true;
+  try {
+    const meteo = await chargerPrevision(lieu);
+    await db.majReglages({ meteoDuJour: { ...meteo, date: aujourdhui, lieu: lieu.nom } });
+    etatMeteo.erreur = null;
+  } catch (e) {
+    etatMeteo.erreur = aujourdhui + lieu.nom;
+  }
+  etatMeteo.enCours = false;
+  if (location.hash.startsWith('#/tenues')) rafraichir();
 }

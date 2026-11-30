@@ -129,6 +129,27 @@ await etape('tenue du jour : proposée, portée, chemise au sale, lessive', asyn
   const apres = await page.evaluate(async () => (await (await import('./db.js')).lire('articles', 'V001')));
   if (apres.statut !== 'propre' || !apres.laveLe) throw new Error('lessive non appliquée');
 });
+await etape('météo (Open-Meteo simulé) : ville, prévision affichée, position arrondie', async () => {
+  const envoyees = [];
+  await contexte.route(/open-meteo\.com/, (route) => {
+    const url = route.request().url();
+    envoyees.push(url);
+    const corps = url.includes('geocoding')
+      ? { results: [{ name: 'Lyon', admin1: 'Auvergne-Rhône-Alpes', country: 'France', latitude: 45.75801, longitude: 4.83566 }] }
+      : { daily: { time: ['2026-11-30'], temperature_2m_max: [7], temperature_2m_min: [2], precipitation_probability_max: [80], weather_code: [61] } };
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(corps) });
+  });
+  await page.goto(base + '#/reglages');
+  await page.fill('[aria-label=Ville]', 'Lyon');
+  await page.click('text=Chercher');
+  await page.click('text=Lyon, Auvergne-Rhône-Alpes, France');
+  await page.goto(base + '#/tenues');
+  await page.reload();
+  await page.waitForSelector('.ligne-meteo >> text=Pluie · 2° / 7°');
+  const prevision = envoyees.find((u) => u.includes('forecast'));
+  if (!/latitude=45\.8&longitude=4\.8&/.test(prevision)) throw new Error('position non arrondie : ' + prevision);
+  await contexte.unroute(/open-meteo\.com/);
+});
 await etape('écrans tenues, journal, bilan, réglages', async () => {
   for (const r of ['tenues', 'journal', 'bilan', 'reglages']) {
     await page.goto(base + '#/' + r);

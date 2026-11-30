@@ -6,6 +6,7 @@ import { construireSauvegarde, validerSauvegarde, lireSauvegarde, fusionnerTable
 import { aideInstallation, estInstallee, VERSION } from './app.js';
 import { oublierTout } from './images.js';
 import { REGLAGES_DEFAUT } from './calculs.js';
+import { chercherVille, arrondir } from './meteo.js';
 
 const octets = (n) => (n > 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' Go' : n > 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mo' : Math.round(n / 1e3) + ' ko');
 
@@ -49,6 +50,8 @@ export async function afficher(conteneur) {
           toast('Réglages enregistrés');
           rafraichir();
         } }, 'Enregistrer les réglages'))),
+
+    h('section', { class: 'section' }, h('h2', {}, 'Météo'), carteMeteo(r)),
 
     h('section', { class: 'section' }, h('h2', {}, 'Lavage'),
       h('div', { class: 'carte' },
@@ -154,4 +157,44 @@ function toutEffacer() {
     ],
     pied: [h('button', { type: 'button', class: 'bouton secondaire', onclick: () => p.fermer() }, 'Annuler'), bouton],
   });
+}
+
+// Réglage de la météo : ville cherchée sur Open-Meteo, ou position du téléphone arrondie à ~10 km
+function carteMeteo(r) {
+  const lieu = r.meteoLieu;
+  const resultats = h('div', { class: 'pile-boutons' });
+  const ville = saisie({ placeholder: 'ex. Lyon', 'aria-label': 'Ville', enterkeyhint: 'search' });
+  const enregistrer = async (l) => {
+    await db.majReglages({ meteoLieu: l, meteoDuJour: null, tenueDuJour: null });
+    toast('Météo : ' + l.nom.split(',')[0]);
+    rafraichir();
+  };
+  const chercher = async () => {
+    if (!ville.value.trim()) return;
+    try {
+      const liste = await chercherVille(ville.value.trim());
+      resultats.replaceChildren(...(liste.length ? liste.map((l) => h('button', { type: 'button', class: 'bouton secondaire', onclick: () => enregistrer(l) }, l.nom))
+        : [h('p', { class: 'aide' }, 'Aucune ville trouvée.')]));
+    } catch (e) { toast('Recherche impossible : vérifie ta connexion.'); }
+  };
+  ville.addEventListener('keydown', (e) => { if (e.key === 'Enter') chercher(); });
+  const position = () => {
+    if (!navigator.geolocation) { toast('Position indisponible sur cet appareil.'); return; }
+    navigator.geolocation.getCurrentPosition(
+      (p) => enregistrer({ nom: 'Ma position', lat: arrondir(p.coords.latitude), lon: arrondir(p.coords.longitude) }),
+      () => toast('Position refusée. Cherche plutôt ta ville.'),
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 3600000 });
+  };
+  return h('div', { class: 'carte' },
+    h('p', {}, lieu ? 'Météo activée pour ' : 'Météo désactivée : la tenue du jour suit seulement la saison.', lieu ? h('strong', {}, lieu.nom) : null),
+    h('p', { class: 'aide' }, 'La météo vient d\'Open-Meteo (gratuit). L\'app lui envoie seulement le nom de la ville cherchée, puis une position arrondie à environ 10 km. Aucune autre donnée ne quitte le téléphone. Sans réseau, la tenue suit la saison.'),
+    h('div', { class: 'ligne-boutons' }, ville, h('button', { type: 'button', class: 'bouton secondaire', onclick: chercher }, 'Chercher')),
+    resultats,
+    h('div', { class: 'ligne-boutons', style: { marginTop: '8px' } },
+      h('button', { type: 'button', class: 'bouton secondaire', onclick: position }, 'Utiliser ma position'),
+      lieu ? h('button', { type: 'button', class: 'bouton secondaire', onclick: async () => {
+        await db.majReglages({ meteoLieu: null, meteoDuJour: null, tenueDuJour: null });
+        toast('Météo désactivée');
+        rafraichir();
+      } }, 'Désactiver') : null));
 }

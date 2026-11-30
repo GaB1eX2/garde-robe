@@ -57,6 +57,7 @@ L'app s'ouvre sur l'onglet **Tenues**, avec la carte **Aujourd'hui** :
 - Un haut ou un bas porté hier n'est jamais proposé le lendemain.
 - Chaque pièce passe **au sale** toute seule après son nombre de ports (t-shirt 1, pull 2, bas 3, chaussettes 1 ; modifiable dans Bilan › Réglages, ou pièce par pièce avec la colonne `ports_avant_lavage`).
 - Après la machine, touche **Lessive faite** : tout redevient propre.
+- **Météo** (facultatif) : dans Bilan › Réglages › Météo, cherche ta ville (ou « Utiliser ma position »). La carte affiche alors la météo du jour, et la proposition s'adapte : veste ajoutée quand il fait frais ou qu'il pleut (imperméable de préférence), retirée quand il fait doux ; pas de pull ni de bottes quand il fait chaud ; pas de short, sandales ni débardeur quand il fait froid ; pas de sandales ni de daim sous la pluie. Sans réseau, la tenue suit la saison.
 
 ## 7. Tester le mode avion
 

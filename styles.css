@@ -617,3 +617,5 @@ pre.texte-brut { white-space: pre-wrap; font-size: 13px; background: var(--surfa
 .carte-du-jour h2 { font-size: 20px; margin-bottom: 4px; }
 .carte-du-jour .mini-vignettes .vignette { width: 72px; }
 .ligne-lessive { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: .5px solid var(--separateur); }
+.ligne-meteo { margin: 0 0 6px; font-weight: 600; color: var(--accent); }
+.ligne-boutons > input { flex: 1 1 160px; width: auto; }
