@@ -1,6 +1,6 @@
 // Service worker : toute l'app en cache, servie en cache d'abord, pour marcher hors ligne.
 // À chaque mise à jour des fichiers, augmenter VERSION (et VERSION dans app.js).
-const VERSION = 3;
+const VERSION = 4;
 const CACHE = 'garde-robe-v' + VERSION;
 
 const FICHIERS = [
@@ -18,6 +18,7 @@ const FICHIERS = [
   'images.js',
   'dictionnaires.js',
   'csv.js',
+  'suggestion.js',
   'calculs.js',
   'sauvegarde.js',
   'vue-accueil.js',

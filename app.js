@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { h, vider, icone, definirRafraichissement, fermerTousPanneaux, ouvrirPanneau, erreur, boutonIcone } from './ui.js';
 
-export const VERSION = '2.1.0 (cache v3)';
+export const VERSION = '2.2.0 (cache v4)';
 
 const ROUTES = {
   'accueil': { module: './vue-accueil.js', onglet: null },
@@ -28,7 +28,7 @@ async function afficher({ garderPanneaux = false } = {}) {
   const monJeton = ++jeton;
   let { nom, params } = lireHash();
   if (!ROUTES[nom]) {
-    nom = (await estVide()) ? 'accueil' : 'garde-robe';
+    nom = (await estVide()) ? 'accueil' : 'tenues';
     history.replaceState(null, '', '#/' + nom);
   }
   if (!garderPanneaux) fermerTousPanneaux();

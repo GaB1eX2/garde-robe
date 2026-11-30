@@ -106,6 +106,29 @@ await etape('import des tenues collées (vignette générée)', async () => {
   await page.click('.panneau-pied .bouton');
   await page.waitForSelector('.vue-tenues .tuile img[src^="blob:"]');
 });
+await etape('tenue du jour : proposée, portée, chemise au sale, lessive', async () => {
+  // Repart d'une journée sans port
+  await page.evaluate(async () => {
+    const db = await import('./db.js');
+    const { aujourdhuiISO } = await import('./calculs.js');
+    for (const j of await db.tous('journal')) if (j.date === aujourdhuiISO()) await db.supprimer('journal', j.id);
+  });
+  await page.goto(base + '#/tenues');
+  await page.reload();
+  // Le seul pantalon des données de test est « au sale » : lessive d'abord
+  await page.click('text=Lessive faite');
+  await page.click('.panneau-pied >> text=Tout est propre');
+  await page.waitForSelector('.carte-du-jour >> text=Je la porte');
+  await page.click('.carte-du-jour >> text=Je la porte');
+  await page.waitForSelector('.carte-du-jour >> text=Aujourd\'hui ✓');
+  const statut = await page.evaluate(async () => (await (await import('./db.js')).lire('articles', 'V001')).statut);
+  if (statut !== 'au-sale') throw new Error('chemise V001 (1 port avant lavage) : ' + statut);
+  await page.click('text=Lessive faite');
+  await page.click('.panneau-pied >> text=Tout est propre');
+  await page.waitForTimeout(500);
+  const apres = await page.evaluate(async () => (await (await import('./db.js')).lire('articles', 'V001')));
+  if (apres.statut !== 'propre' || !apres.laveLe) throw new Error('lessive non appliquée');
+});
 await etape('écrans tenues, journal, bilan, réglages', async () => {
   for (const r of ['tenues', 'journal', 'bilan', 'reglages']) {
     await page.goto(base + '#/' + r);

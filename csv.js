@@ -1,13 +1,13 @@
 // Import CSV de la garde-robe et des parfums (export d'un Google Sheet). Module pur, testable avec Node.
-import { simplifier, trouverCategorie, trouverCouleur, LISTE_COULEURS } from './dictionnaires.js';
+import { simplifier, trouverCategorie, trouverCouleur, estSousVetement, LISTE_COULEURS } from './dictionnaires.js';
 
 // ---------- Colonnes des modèles ----------
 
-export const COLONNES_VETEMENTS = ['id', 'nom', 'categorie', 'marque', 'couleurs', 'taille', 'matiere', 'saisons', 'occasions', 'statut', 'prix', 'date_achat', 'magasin', 'notes'];
+export const COLONNES_VETEMENTS = ['id', 'nom', 'categorie', 'marque', 'couleurs', 'taille', 'matiere', 'saisons', 'occasions', 'statut', 'prix', 'date_achat', 'magasin', 'notes', 'ports_avant_lavage'];
 export const COLONNES_PARFUMS = ['id', 'nom', 'marque', 'concentration', 'contenance_ml', 'prix', 'date_achat', 'magasin', 'niveau', 'sprays_par_port',
   'public', 'groupe_olfactif', 'famille', 'accords', 'notes_tete', 'notes_coeur', 'notes_fond', 'annee', 'nez', 'saisons', 'moments', 'occasions', 'notes'];
 
-export const COLONNES_TENUES = ['id', 'nom', 'veste', 'haut', 'bas', 'chaussures', 'accessoires', 'parfum', 'saisons', 'occasions', 'favori', 'notes'];
+export const COLONNES_TENUES = ['id', 'nom', 'veste', 'haut', 'bas', 'chaussures', 'chaussettes', 'accessoires', 'parfum', 'saisons', 'occasions', 'favori', 'notes'];
 
 export function modeleCSV(colonnes) {
   return colonnes.join(',') + '\n';
@@ -22,7 +22,7 @@ const ALIAS = {
   date: 'date_achat', date_d_achat: 'date_achat', achete_le: 'date_achat',
   contenance: 'contenance_ml', ml: 'contenance_ml', volume: 'contenance_ml',
   niveau_pourcent: 'niveau', niveau_actuel: 'niveau',
-  sprays: 'sprays_par_port', groupe: 'groupe_olfactif',
+  sprays: 'sprays_par_port', groupe: 'groupe_olfactif', lavage: 'ports_avant_lavage', ports_lavage: 'ports_avant_lavage', ports_avant_lessive: 'ports_avant_lavage',
   tete: 'notes_tete', notes_de_tete: 'notes_tete', coeur: 'notes_coeur', notes_de_coeur: 'notes_coeur', fond: 'notes_fond', notes_de_fond: 'notes_fond',
   annee_de_sortie: 'annee', parfum_id: 'parfum', haut_id: 'haut', bas_id: 'bas', veste_id: 'veste', chaussures_id: 'chaussures', accessoire: 'accessoires', favorite: 'favori', parfumeur: 'nez', commentaire: 'notes', commentaires: 'notes', remarques: 'notes',
 };
@@ -103,7 +103,7 @@ function valeurFermee(brut, valeurs) {
   return null;
 }
 
-const V_CATEGORIES = { haut: ['hauts'], bas: [], veste: ['vestes', 'manteau'], chaussures: ['chaussure'], accessoire: ['accessoires'], 'sous-vetement': ['sous-vetements', 'sous vetement'], autre: ['autres'] };
+const V_CATEGORIES = { haut: ['hauts'], bas: [], veste: ['vestes', 'manteau'], chaussures: ['chaussure'], chaussettes: ['chaussette', 'socquettes'], accessoire: ['accessoires'], autre: ['autres'] };
 const V_SAISONS = { printemps: [], ete: ['été'], automne: [], hiver: [] };
 const V_OCCASIONS = { quotidien: ['tous les jours', 'casual', 'quotidienne'], travail: ['bureau', 'boulot', 'cours'], soiree: ['soirée', 'sortie'], sport: [], ceremonie: ['cérémonie', 'mariage'] };
 const V_STATUTS = { propre: [], 'au-sale': ['au sale', 'sale', 'lavage', 'a laver'], prete: ['prêté', 'prete', 'pret'], 'a-retoucher': ['à retoucher', 'retouche', 'retouches'], archive: ['archivé', 'archive'] };
@@ -174,6 +174,7 @@ function preparer(texte, existants, colonnes, convertir, defauts) {
     if (!cellules.nom && !existant) { res.erreurs.push({ ligne: numero, message: 'il manque le nom' }); continue; }
     const avertir = (message) => res.avertissements.push({ ligne: numero, message });
     const champs = convertir(cellules, avertir, existant);
+    if (champs.refus) { res.erreurs.push({ ligne: numero, message: champs.refus }); continue; }
     const { objet, change } = fusionner(existant, { ...champs, id }, defauts);
     if (!existant) res.nouveaux++;
     else if (change) res.misAJour++;
@@ -203,6 +204,10 @@ function prixEtDate(c, avertir) {
 
 export function preparerImportVetements(texteCSV, existants = []) {
   return preparer(texteCSV, existants, COLONNES_VETEMENTS, (c, avertir, existant) => {
+    // Les sous-vêtements ne sont pas suivis (sauf les chaussettes)
+    if ((c.categorie && estSousVetement(c.categorie)) || (!c.categorie && !existant && estSousVetement(c.nom) && !trouverCategorie(c.nom))) {
+      return { refus: `« ${c.nom || c.categorie} » est un sous-vêtement : l'app ne suit que les chaussettes` };
+    }
     const champs = { nom: texte(c.nom), marque: texte(c.marque), taille: texte(c.taille), matiere: texte(c.matiere), magasin: texte(c.magasin), notes: texte(c.notes), ...prixEtDate(c, avertir) };
     // Catégorie : valeur exacte, sinon déduite de la cellule, sinon du nom
     if (c.categorie) {
@@ -224,6 +229,11 @@ export function preparerImportVetements(texteCSV, existants = []) {
     }
     if (c.saisons) champs.saisons = listeFermee(c.saisons, V_SAISONS, 'saison', avertir, true);
     if (c.occasions) champs.occasions = listeFermee(c.occasions, V_OCCASIONS, 'occasion', avertir);
+    if (c.ports_avant_lavage) {
+      const n = Number(String(c.ports_avant_lavage).replace(',', '.'));
+      if (Number.isInteger(n) && n >= 0 && n <= 100) champs.portsAvantLavage = n;
+      else avertir(`ports avant lavage « ${c.ports_avant_lavage} » : écris un nombre entier (0 = jamais au sale)`);
+    }
     if (c.statut) {
       const s = valeurFermee(c.statut, V_STATUTS);
       if (s) champs.statut = s; else avertir(`statut « ${c.statut} » inconnu, ignoré`);
@@ -273,7 +283,7 @@ export function preparerImportParfums(texteCSV, existants = [], maintenant = new
 
 // ---------- Tenues ----------
 
-const EMPLACEMENTS = ['veste', 'haut', 'bas', 'chaussures'];
+const EMPLACEMENTS = ['veste', 'haut', 'bas', 'chaussures', 'chaussettes'];
 
 // Retrouve une fiche par son id, sinon par son nom exact (sans accents ni majuscules) s'il est unique
 function resoudre(valeur, fiches) {

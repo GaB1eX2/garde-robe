@@ -4,6 +4,7 @@ import { h, vider, icone, boutonIcone, ouvrirPanneau, confirmer, toast, erreur, 
 import { LIBELLES, dateFr } from './format.js';
 import { aujourdhuiISO, spraysParPort } from './calculs.js';
 import { remplacementArticle } from './vue-garde-robe.js';
+import { piecesAuSale, disponibilite } from './suggestion.js';
 
 const etat = { mois: null, jour: null };
 const NOMS_JOURS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -91,10 +92,22 @@ export async function afficher(conteneur) {
   if (!articles.length) conteneur.append(etatVide('Pas encore de vêtements', 'Ajoute des vêtements pour pouvoir noter ce que tu portes.', h('a', { class: 'bouton principal', href: '#/garde-robe' }, 'Aller à la garde-robe')));
 }
 
+// Enregistre un port, puis passe « au sale » les pièces qui ont atteint leur nombre de ports avant lavage
+export async function enregistrerPort(objet) {
+  const nouveau = !objet.id;
+  await db.ecrire('journal', objet);
+  const [articles, journal, reglages] = await Promise.all([db.tous('articles'), db.tous('journal'), db.reglages()]);
+  const sales = piecesAuSale(articles.filter((a) => (objet.articleIds || []).includes(a.id)), journal, reglages);
+  if (sales.length) await db.ecrireLot(sales.map((a) => ({ store: 'articles', objet: { ...a, statut: 'au-sale' } })));
+  const message = nouveau ? 'C\'est noté !' : 'Port modifié';
+  toast(sales.length ? `${message} Au sale : ${sales.map((a) => a.nom).join(', ')}` : message, sales.length ? 4000 : 2600);
+  return sales;
+}
+
 // Éditeur d'un port (création ou modification). port : { id?, date, tenueId?, articleIds, parfumId?, sprays?, note? }
 export async function ouvrirEditeurPort(port) {
   try {
-    const [articles, parfums] = await Promise.all([db.tous('articles'), db.tous('parfums')]);
+    const [articles, parfums, journal, reglages] = await Promise.all([db.tous('articles'), db.tous('parfums'), db.tous('journal'), db.reglages()]);
     let choisis = [...(port.articleIds || [])];
     const date = h('input', { type: 'date', value: port.date || aujourdhuiISO(), max: '2100-12-31' });
     const parfum = liste([['', 'Aucun parfum'], ...parfums.map((p) => [p.id, (p.marque ? p.marque + ' — ' : '') + p.nom])], port.parfumId || '', { 'aria-label': 'Parfum' });
@@ -123,6 +136,10 @@ export async function ouvrirEditeurPort(port) {
         const sel = choisis.includes(a.id);
         const v = vignette(a.photoId, { alt: a.nom, remplacement: remplacementArticle(a) });
         if (sel) v.append(h('span', { class: 'badge', style: { background: 'var(--accent)', color: 'var(--accent-texte)' } }, '✓'));
+        else {
+          const d = disponibilite(a, journal.filter((j) => j.id !== port.id), reglages, date.value || aujourdhuiISO());
+          if (!d.ok) v.append(h('span', { class: 'badge' }, d.raison));
+        }
         grille.append(h('button', { type: 'button', class: 'tuile', 'aria-pressed': String(sel), onclick: () => {
           choisis = sel ? choisis.filter((x) => x !== a.id) : [...choisis, a.id];
           dessiner();
@@ -154,9 +171,8 @@ export async function ouvrirEditeurPort(port) {
           sprays: parfum.value ? (sprays.value.trim() && n >= 0 ? n : spraysParPort(parfumActuel())) : undefined,
           note: note.value.trim() || undefined,
         };
-        await db.ecrire('journal', objet);
+        await enregistrerPort(objet);
         p.fermer();
-        toast(port.id ? 'Port modifié' : 'C\'est noté !');
         etat.jour = objet.date;
         etat.mois = objet.date.slice(0, 7);
         rafraichir();

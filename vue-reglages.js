@@ -5,6 +5,7 @@ import { dateFr, pluriel } from './format.js';
 import { construireSauvegarde, validerSauvegarde, lireSauvegarde, fusionnerTable, nomFichierSauvegarde, TABLES } from './sauvegarde.js';
 import { aideInstallation, estInstallee, VERSION } from './app.js';
 import { oublierTout } from './images.js';
+import { REGLAGES_DEFAUT } from './calculs.js';
 
 const octets = (n) => (n > 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' Go' : n > 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mo' : Math.round(n / 1e3) + ' ko');
 
@@ -21,6 +22,9 @@ export async function afficher(conteneur) {
   const spraysParMl = saisie({ value: String(r.spraysParMl), inputmode: 'decimal' });
   const seuil = saisie({ value: String(r.seuilAlerteParfum), inputmode: 'numeric' });
   const jours = saisie({ value: String(r.joursDormant), inputmode: 'numeric' });
+  const lavageActuel = { ...REGLAGES_DEFAUT.lavage, ...(r.lavage || {}) };
+  const champsLavage = [['haut', 'Hauts (t-shirts, chemises)'], ['pull', 'Pulls, sweats, gilets'], ['bas', 'Bas'], ['veste', 'Vestes'], ['chaussettes', 'Chaussettes'], ['chaussures', 'Chaussures']]
+    .map(([cle, libelle]) => [cle, libelle, saisie({ value: String(lavageActuel[cle]), inputmode: 'numeric', 'aria-label': libelle })]);
 
   conteneur.append(
     h('header', { class: 'entete' },
@@ -45,6 +49,21 @@ export async function afficher(conteneur) {
           toast('Réglages enregistrés');
           rafraichir();
         } }, 'Enregistrer les réglages'))),
+
+    h('section', { class: 'section' }, h('h2', {}, 'Lavage'),
+      h('div', { class: 'carte' },
+        h('p', { class: 'aide' }, 'Nombre de ports avant qu\'une pièce passe automatiquement « au sale » (0 = jamais). Une fiche peut avoir sa propre valeur (colonne ports_avant_lavage du Sheet). Les hauts et les bas ne sont jamais proposés deux jours de suite.'),
+        h('div', { class: 'grille-champs' }, ...champsLavage.map(([cle, libelle, entree]) => champ(libelle, entree))),
+        h('button', { type: 'button', class: 'bouton secondaire plein', onclick: async () => {
+          const lavage = {};
+          for (const [cle, , entree] of champsLavage) {
+            const n = Number(entree.value);
+            lavage[cle] = Number.isInteger(n) && n >= 0 ? n : REGLAGES_DEFAUT.lavage[cle];
+          }
+          await db.majReglages({ lavage, tenueDuJour: null });
+          toast('Réglages de lavage enregistrés');
+          rafraichir();
+        } }, 'Enregistrer'))),
 
     h('section', { class: 'section' }, h('h2', {}, 'Stockage'), h('div', { class: 'carte' }, stockage)),
 

@@ -5,9 +5,16 @@ export const CATEGORIES = {
   bas: ['jean', 'pantalon', 'chino', 'cargo', 'short', 'bermuda', 'jogging', 'jogger'],
   veste: ['veste', 'blouson', 'manteau', 'parka', 'doudoune', 'trench', 'blazer', 'bomber', 'coupe-vent'],
   chaussures: ['baskets', 'sneakers', 'chaussures', 'bottes', 'bottines', 'boots', 'mocassins', 'derbies', 'sandales', 'claquettes'],
-  accessoire: ['ceinture', 'casquette', 'bonnet', 'écharpe', 'gants', 'montre', 'lunettes', 'sac', 'sacoche', 'cravate', 'chaussettes', 'portefeuille'],
-  'sous-vetement': ['boxer', 'caleçon', 'slip'],
+  chaussettes: ['chaussettes', 'chaussette', 'socquettes', 'mi-bas'],
+  accessoire: ['ceinture', 'casquette', 'bonnet', 'écharpe', 'gants', 'montre', 'lunettes', 'sac', 'sacoche', 'cravate', 'portefeuille'],
 };
+
+// Sous-vêtements : pas suivis par l'app (seules les chaussettes le sont)
+const SOUS_VETEMENTS = /\b(sous-vetements?|sous vetements?|boxers?|calecons?|slips?|culottes?|strings?|soutiens?-gorge|brassieres?|maillots? de corps|lingerie|shorty)\b/;
+
+export function estSousVetement(texte) {
+  return SOUS_VETEMENTS.test(simplifier(texte));
+}
 
 // Liste fermée des couleurs, avec leurs synonymes
 export const COULEURS = {

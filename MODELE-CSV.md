@@ -20,23 +20,24 @@ Fichiers modèles vides : `modele-vetements.csv`, `modele-parfums.csv` et `model
 |---|---|---|
 | `id` | Identifiant fixe | ex. `V001` |
 | `nom` | Nom du vêtement | ex. `Chemise oxford` |
-| `categorie` | Catégorie | `haut`, `bas`, `veste`, `chaussures`, `accessoire`, `sous-vetement`, `autre`. Un mot comme `pantalon`, `pull`, `baskets` est aussi compris. Vide : déduite du nom |
+| `categorie` | Catégorie | `haut`, `bas`, `veste`, `chaussures`, `chaussettes`, `accessoire`, `autre`. Un mot comme `pantalon`, `pull`, `baskets` est aussi compris. Vide : déduite du nom. **Les sous-vêtements (boxers, caleçons, slips…) ne sont pas suivis** : l'app refuse ces lignes |
 | `marque` | Marque | texte libre |
 | `couleurs` | Couleurs, la 1re est la principale | `noir`, `blanc`, `écru`, `beige`, `camel`, `marron`, `gris`, `bleu marine`, `bleu`, `bleu ciel`, `vert`, `kaki`, `bordeaux`, `rouge`, `rose`, `orange`, `jaune`, `violet`, `multicolore` (synonymes anglais acceptés : `navy`, `black`…) |
 | `taille` | Taille | texte libre (`M`, `42`, `W32 L32`) |
 | `matiere` | Matière | texte libre |
 | `saisons` | Saisons | `printemps`, `été`, `automne`, `hiver`, ou `toutes` |
 | `occasions` | Occasions | `quotidien`, `travail`, `soirée`, `sport`, `cérémonie` |
-| `statut` | État | `propre`, `au sale`, `prêté`, `à retoucher`, `archivé`. Vide : `propre` pour une nouvelle fiche, inchangé sinon |
+| `statut` | État | `propre`, `au sale`, `prêté`, `à retoucher`, `archivé`. **Laisse vide en général** : l'app gère seule le passage au sale et la lessive. Vide : `propre` pour une nouvelle fiche, inchangé sinon |
 | `prix` | Prix payé | `35,95` |
 | `date_achat` | Date d'achat | `14/10/2026` |
 | `magasin` | Magasin | texte libre |
 | `notes` | Remarques | texte libre |
+| `ports_avant_lavage` | Nombre de ports avant de passer au sale | `2` pour un pull ; `0` = jamais. Vide : réglage de l'app (haut 1, pull/sweat/gilet 2, bas 3, chaussettes 1, vestes et chaussures jamais) |
 
 Exemple :
 
 ```csv
-id,nom,categorie,marque,couleurs,taille,matiere,saisons,occasions,statut,prix,date_achat,magasin,notes
+id,nom,categorie,marque,couleurs,taille,matiere,saisons,occasions,statut,prix,date_achat,magasin,notes,ports_avant_lavage
 V001,Chemise oxford,haut,Zara,"bleu ciel, blanc",L,Coton,"printemps, été","quotidien, travail",propre,"35,95",14/10/2026,Zara,
 V002,Jean slim,bas,Levi's,noir,W32 L32,Denim,toutes,quotidien,,"99,95",05/11/2026,Zalando,
 V003,Baskets Air Max 90,chaussures,Nike,blanc,42,,"printemps, été",sport,,,,,Cadeau
@@ -89,6 +90,7 @@ Des compositions toutes faites (par exemple proposées par Claude pendant la sai
 | `haut` | id du haut | `V001` |
 | `bas` | id du bas | `V002` |
 | `chaussures` | id des chaussures | `V005` |
+| `chaussettes` | id de la paire de chaussettes (facultatif) | `V020`. Si elle n'est pas propre, l'app en propose une autre |
 | `accessoires` | ids des accessoires | `V006, V007` |
 | `parfum` | id du parfum (facultatif) | `P001`, ou `aucun` |
 | `saisons` | Saisons | `printemps`, `été`, `automne`, `hiver`, ou `toutes` |
@@ -101,8 +103,8 @@ Des compositions toutes faites (par exemple proposées par Claude pendant la sai
 Exemple :
 
 ```csv
-id,nom,veste,haut,bas,chaussures,accessoires,parfum,saisons,occasions,favori,notes
-T001,Bureau décontracté,,V001,V002,V003,,P001,"printemps, été",travail,oui,
+id,nom,veste,haut,bas,chaussures,chaussettes,accessoires,parfum,saisons,occasions,favori,notes
+T001,Bureau décontracté,,V001,V002,V003,,,P001,"printemps, été",travail,oui,
 ```
 
 ## Importer dans l'app

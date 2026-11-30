@@ -32,8 +32,9 @@ test('Modèles : en-têtes des fichiers fournis', () => {
 
 test('Vêtements : import d\'un export Google Sheets', () => {
   const r = preparerImportVetements(lire('vetements.csv'));
-  assert.equal(r.erreurs.length, 2);
-  assert.deepEqual(r.erreurs.map((e) => e.ligne), [6, 7]);
+  assert.equal(r.erreurs.length, 3);
+  assert.deepEqual(r.erreurs.map((e) => e.ligne), [6, 7, 8]);
+  assert.match(r.erreurs[2].message, /sous-vêtement/);
   assert.equal(r.nouveaux, 4);
   const [chemise, jean, pull, chaussettes] = r.aEcrire;
   assert.deepEqual(
@@ -45,7 +46,7 @@ test('Vêtements : import d\'un export Google Sheets', () => {
   assert.deepEqual(pull.saisons, ['printemps', 'ete', 'automne', 'hiver']); // « toutes »
   assert.equal(pull.categorie, 'haut'); // catégorie vide : déduite du nom
   assert.equal(pull.prix, undefined); // prix vide : inconnu
-  assert.equal(chaussettes.categorie, 'accessoire');
+  assert.equal(chaussettes.categorie, 'chaussettes');
   assert.ok(r.avertissements.some((a) => a.ligne === 5 && /couleur « fuchsia »/.test(a.message)));
 });
 

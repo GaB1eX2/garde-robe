@@ -4,7 +4,9 @@ import { h, vider, icone, ouvrirPanneau, confirmer, toast, puces, vignette, etat
 import { LIBELLES, pluriel } from './format.js';
 import { aujourdhuiISO } from './calculs.js';
 import { remplacementArticle } from './vue-garde-robe.js';
-import { ouvrirEditeurPort } from './vue-journal.js';
+import { ouvrirEditeurPort, enregistrerPort } from './vue-journal.js';
+import { proposerTenue, disponibilite } from './suggestion.js';
+import { spraysParPort } from './calculs.js';
 import { oublierPhoto } from './images.js';
 
 const etat = { saison: null, occasion: null, tri: 'date' };
@@ -19,9 +21,7 @@ export async function afficher(conteneur) {
     h('a', { class: 'bouton-icone', href: '#/journal', 'aria-label': 'Journal', title: 'Journal' }, icone('calendrier')),
     h('a', { class: 'bouton-icone rond', href: '#/composer', 'aria-label': 'Composer une tenue', title: 'Composer une tenue' }, icone('plus'))));
 
-  conteneur.append(h('div', { class: 'ligne-boutons' },
-    h('a', { class: 'bouton secondaire', href: '#/journal' }, icone('calendrier', 20), 'Journal'),
-    h('button', { type: 'button', class: 'bouton secondaire', onclick: () => ouvrirEditeurPort({ date: aujourdhuiISO(), articleIds: [] }) }, 'Porté aujourd\'hui')));
+  conteneur.append(await carteDuJour({ tenues, journal, articles, parfums }));
 
   if (!tenues.length) {
     conteneur.append(etatVide('Aucune tenue',
@@ -60,7 +60,7 @@ export async function afficher(conteneur) {
 function ouvrirTenue(t, { articles, parfum, ports }) {
   const parId = new Map(articles.map((a) => [a.id, a]));
   const p = t.pieces || {};
-  const pieces = [p.veste, p.haut, p.bas, p.chaussures, ...(p.accessoires || [])].map((id) => parId.get(id)).filter(Boolean);
+  const pieces = [p.veste, p.haut, p.bas, p.chaussures, p.chaussettes, ...(p.accessoires || [])].map((id) => parId.get(id)).filter(Boolean);
   const panneau = ouvrirPanneau({
     titre: t.nom,
     plein: true,
@@ -97,3 +97,91 @@ function ouvrirTenue(t, { articles, parfum, ports }) {
   });
 }
 
+
+// ---------- Aujourd'hui : tenue proposée automatiquement ----------
+
+const EMPL = ['veste', 'haut', 'bas', 'chaussures', 'chaussettes'];
+const idsDe = (pieces) => [...EMPL.map((e) => pieces[e]).filter(Boolean), ...(pieces.accessoires || [])];
+
+async function carteDuJour({ tenues, journal, articles, parfums }) {
+  const reglages = await db.reglages();
+  const aujourdhui = aujourdhuiISO();
+  const parId = new Map(articles.map((a) => [a.id, a]));
+  const parfumParId = new Map(parfums.map((p) => [p.id, p]));
+  const carte = h('section', { class: 'carte carte-du-jour' });
+  // append tolérant (ignore null), comme le conteneur des vues
+  carte.append = (...e) => Element.prototype.append.apply(carte, e.flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
+  const sales = articles.filter((a) => a.statut === 'au-sale');
+  const lessive = sales.length ? h('div', { class: 'ligne-lessive' },
+    h('span', { class: 'aide' }, `${pluriel(sales.length, 'pièce')} au sale`),
+    h('button', { type: 'button', class: 'bouton secondaire', onclick: () => faireLessive(sales) }, 'Lessive faite')) : '';
+  const miniatures = (ids) => h('div', { class: 'mini-vignettes' }, ids.map((id) => parId.get(id)).filter(Boolean)
+    .map((a) => vignette(a.photoId, { alt: a.nom, remplacement: remplacementArticle(a) })));
+
+  // Déjà noté aujourd'hui
+  const duJour = journal.filter((j) => j.date === aujourdhui);
+  if (duJour.length) {
+    const port = duJour[duJour.length - 1];
+    const parfum = parfumParId.get(port.parfumId);
+    carte.append(h('h2', {}, 'Aujourd\'hui ✓'), miniatures(port.articleIds || []),
+      h('p', { class: 'aide' }, (port.articleIds || []).map((id) => (parId.get(id) || {}).nom).filter(Boolean).join(', ') + (parfum ? ' · ' + parfum.nom : '')),
+      h('div', { class: 'ligne-boutons' }, h('button', { type: 'button', class: 'bouton secondaire', onclick: () => ouvrirEditeurPort(port) }, 'Modifier')), lessive);
+    return carte;
+  }
+  if (!articles.length) return h('div');
+
+  // Proposition du jour : gardée toute la journée, recalculée si une pièce n'est plus disponible
+  let prop = reglages.tenueDuJour && reglages.tenueDuJour.date === aujourdhui ? reglages.tenueDuJour : null;
+  const valide = prop && prop.pieces && idsDe(prop.pieces).every((id) => parId.has(id) && disponibilite(parId.get(id), journal, reglages, aujourdhui).ok);
+  if (!valide) {
+    const exclues = prop ? prop.exclues || [] : [];
+    const p = proposerTenue({ articles, tenues, parfums, journal, reglages, aujourdhui, exclure: exclues });
+    prop = { ...p, date: aujourdhui, exclues };
+    await db.majReglages({ tenueDuJour: prop });
+  }
+
+  if (!prop.pieces) {
+    const noms = { haut: 'haut', bas: 'bas', chaussures: 'chaussures' };
+    carte.append(h('h2', {}, 'Aujourd\'hui'),
+      h('p', {}, `Pas de tenue possible : aucun ${prop.manque.map((m) => noms[m] || m).join(' ni ')} propre et disponible.`),
+      h('p', { class: 'aide' }, 'Les pièces au sale, portées hier ou qui ont atteint leur nombre de ports reviennent après la lessive.'), lessive);
+    return carte;
+  }
+
+  const ids = idsDe(prop.pieces);
+  const parfum = parfumParId.get(prop.parfumId);
+  const autre = async () => {
+    await db.majReglages({ tenueDuJour: { ...prop, pieces: null, exclues: [...(prop.exclues || []), prop.cle] } });
+    rafraichir();
+  };
+  const porter = async () => {
+    await enregistrerPort({
+      date: aujourdhui, tenueId: prop.tenueId, articleIds: ids,
+      parfumId: parfum ? parfum.id : undefined, sprays: parfum ? spraysParPort(parfum) : undefined,
+    });
+    rafraichir();
+  };
+  carte.append(
+    h('h2', {}, 'Aujourd\'hui'),
+    h('p', { class: 'aide' }, prop.source === 'tenue' ? 'Tenue proposée : ' + prop.nom : 'Tenue composée avec tes pièces les plus reposées'),
+    miniatures(ids),
+    h('p', {}, ids.map((id) => parId.get(id).nom).join(', ')),
+    parfum ? h('p', { class: 'aide' }, 'Parfum : ' + (parfum.marque ? parfum.marque + ' ' : '') + parfum.nom) : null,
+    prop.manque && prop.manque.length ? h('p', { class: 'aide' }, 'Manque : ' + prop.manque.join(', ') + ' (rien de propre et disponible).') : null,
+    h('div', { class: 'pile-boutons' },
+      h('button', { type: 'button', class: 'bouton principal', onclick: porter }, 'Je la porte'),
+      h('div', { class: 'ligne-boutons' },
+        h('button', { type: 'button', class: 'bouton secondaire', onclick: autre }, 'Autre proposition'),
+        h('button', { type: 'button', class: 'bouton secondaire', onclick: () => ouvrirEditeurPort({ date: aujourdhui, tenueId: prop.tenueId, articleIds: ids, parfumId: prop.parfumId || undefined }) }, 'Ajuster'))),
+    lessive);
+  return carte;
+}
+
+async function faireLessive(sales) {
+  const ok = await confirmer({ titre: 'Lessive faite ?', message: `${pluriel(sales.length, 'pièce')} au sale ${sales.length > 1 ? 'redeviennent propres' : 'redevient propre'}, et leur compteur de ports repart à zéro.`, bouton: 'Tout est propre' });
+  if (!ok) return;
+  const maintenant = new Date().toISOString();
+  await db.ecrireLot(sales.map((a) => ({ store: 'articles', objet: { ...a, statut: 'propre', laveLe: maintenant } })));
+  toast('Tout est propre');
+  rafraichir();
+}

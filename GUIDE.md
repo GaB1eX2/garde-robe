@@ -48,19 +48,29 @@ Le détail des colonnes est dans **MODELE-CSV.md**.
 
 Quand tu modifies le Sheet, recommence les étapes 3 et 4 : les fiches sont mises à jour sans doublon, et les photos, le journal et les tenues sont gardés.
 
-## 6. Tester le mode avion
+## 6. La tenue du jour
+
+L'app s'ouvre sur l'onglet **Tenues**, avec la carte **Aujourd'hui** :
+
+- Elle propose une tenue toute seule : d'abord une tenue de ton Sheet (ou du compositeur) dont toutes les pièces sont disponibles, sinon une tenue composée avec les pièces les moins portées récemment, de la saison. Elle ajoute une paire de chaussettes propre et un parfum.
+- **Je la porte** l'enregistre dans le journal en un geste. **Ajuster** permet de changer une pièce. **Autre proposition** en tire une autre.
+- Un haut ou un bas porté hier n'est jamais proposé le lendemain.
+- Chaque pièce passe **au sale** toute seule après son nombre de ports (t-shirt 1, pull 2, bas 3, chaussettes 1 ; modifiable dans Bilan › Réglages, ou pièce par pièce avec la colonne `ports_avant_lavage`).
+- Après la machine, touche **Lessive faite** : tout redevient propre.
+
+## 7. Tester le mode avion
 
 1. Ouvre l'app une première fois avec Internet, attends quelques secondes.
 2. Active le **mode avion**, ferme l'app (glisse-la vers le haut), rouvre-la : tout doit s'afficher.
 
-## 7. Mettre à jour l'app
+## 8. Mettre à jour l'app
 
 1. **Exporte d'abord une sauvegarde** (voir ci-dessous).
 2. Remplace les fichiers modifiés dans le dépôt (Add file › Upload files, même manipulation qu'à l'étape 2), ou laisse l'agent faire l'envoi.
 3. Attends 2 minutes, rouvre l'app : un bandeau **Nouvelle version disponible — Recharger** apparaît en bas. Touche **Recharger**.
    S'il n'apparaît pas, ferme complètement l'app et rouvre-la.
 
-## 8. Sauvegarder tes données
+## 9. Sauvegarder tes données
 
 Tes données ne sont que sur ton téléphone. Sauvegarde **une fois par mois** et **avant chaque mise à jour importante** :
 
@@ -69,7 +79,7 @@ Tes données ne sont que sur ton téléphone. Sauvegarde **une fois par mois** e
 
 Le fichier s'appelle `garde-robe-sauvegarde-AAAA-MM-JJ.json` et contient tout, photos comprises.
 
-## 9. Retrouver tes données sur un autre appareil (iPad)
+## 10. Retrouver tes données sur un autre appareil (iPad)
 
 1. Installe l'app sur l'iPad (étape 4).
 2. Ouvre-la depuis son icône, puis **Bilan › Réglages › Importer une sauvegarde**, et choisis le fichier dans iCloud Drive.

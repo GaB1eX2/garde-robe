@@ -13,6 +13,11 @@
 - **V2.1** : onglet **Tenues** importé en CSV (pièces et parfum par id, ou par nom exact unique), image de la tenue
   générée à l'import. À importer après les vêtements et les parfums.
 
+- **V2.2** : **tenue du jour automatique** (`suggestion.js`, pur et testé), passage automatique au sale après
+  N ports (réglage par type, colonne `ports_avant_lavage`), repos d'un jour pour les hauts et les bas, bouton
+  « Lessive faite ». Sous-vêtements retirés de l'app (refusés à l'import) ; **chaussettes** = catégorie à part,
+  emplacement facultatif des tenues. L'app s'ouvre sur Tenues.
+
 ## Vérifications
 - `node --test tests/` : import CSV (lecture, prix/dates, modèles, vêtements, réimport, parfums), calculs, sauvegarde.
 - `node tests/fumee.mjs` (Chromium à la taille d'un iPhone XR) : import CSV par fichier, photo ajoutée et gardée,
@@ -26,6 +31,12 @@
   rien n'est supprimé. Les photos, le journal, les tenues et le niveau des parfums ne viennent jamais du CSV.
 - **Tenues CSV** : une pièce introuvable ou rangée dans une autre catégorie donne un avertissement ; « aucun » retire
   une pièce ou le parfum.
+- **Tenue du jour** : priorité aux tenues enregistrées dont toutes les pièces sont disponibles (favori +, pièces
+  reposées +, un peu de hasard), sinon tenue composée avec la pièce la plus reposée par emplacement ; veste seulement
+  en automne et en hiver. La proposition est gardée pour la journée (`reglages.tenueDuJour`). Pas de couleurs ni de
+  météo pour l'instant. Rien n'est noté dans le journal sans « Je la porte ».
+- **Compteur de lavage** : ports depuis `laveLe` (posé par « Lessive faite » ou quand une pièce repasse en propre),
+  sinon depuis l'arrivée de la pièce dans l'app. Supprimer un port ne remet pas une pièce en propre.
 - **Colonne `niveau` des parfums** : lue seulement à la création (ensuite l'app gère le niveau).
 - **Coller depuis le Sheet** : les cellules copiées arrivent séparées par des tabulations ; le lecteur détecte
   virgule, point-virgule ou tabulation sur la ligne d'en-tête.

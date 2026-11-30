@@ -8,6 +8,8 @@ export const REGLAGES_DEFAUT = {
   joursDormant: 90,
   derniereSauvegarde: null,
   versionSchema: 1,
+  // Ports avant de passer « au sale » (0 = jamais), par type de pièce
+  lavage: { haut: 1, pull: 2, bas: 3, veste: 0, chaussures: 0, chaussettes: 1, accessoire: 0, autre: 0 },
 };
 
 const JOUR = 86400000;
@@ -89,7 +91,7 @@ export function portsParfum(parfumId, journal) {
 }
 
 // Un port compte s'il est postérieur à la référence (même jour : saisi après la référence)
-function apresReference(port, ref) {
+export function apresReference(port, ref) {
   if (!ref || !ref.date) return true;
   const jourRef = ref.date.slice(0, 10);
   if (port.date > jourRef) return true;

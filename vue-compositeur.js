@@ -3,6 +3,7 @@ import * as db from './db.js';
 import { h, vider, icone, boutonIcone, toast, erreur, champ, saisie, liste, puces, vignette } from './ui.js';
 import { LIBELLES, dateCourte } from './format.js';
 import { aujourdhuiISO } from './calculs.js';
+import { disponibilite } from './suggestion.js';
 import { imagePhoto, composerVignette, oublierPhoto } from './images.js';
 import { remplacementArticle } from './vue-garde-robe.js';
 import { ouvrirEditeurPort } from './vue-journal.js';
@@ -12,10 +13,12 @@ const EMPLACEMENTS = [
   { cle: 'haut', titre: 'Haut', categorie: 'haut', facultatif: false },
   { cle: 'bas', titre: 'Bas', categorie: 'bas', facultatif: false },
   { cle: 'chaussures', titre: 'Chaussures', categorie: 'chaussures', facultatif: false },
+  { cle: 'chaussettes', titre: 'Chaussettes', categorie: 'chaussettes', facultatif: true },
 ];
 
 export async function afficher(conteneur, params) {
-  const [articles, parfums] = await Promise.all([db.tous('articles'), db.tous('parfums')]);
+  const [articles, parfums, journal, reglages] = await Promise.all([db.tous('articles'), db.tous('parfums'), db.tous('journal'), db.reglages()]);
+  const aujourdhui = aujourdhuiISO();
   const tenue = params[0] ? await db.lire('tenues', params[0]) : null;
   const pieces = tenue ? { ...tenue.pieces, accessoires: [...(tenue.pieces.accessoires || [])] } : { accessoires: [] };
   const verrous = {};
@@ -34,7 +37,7 @@ export async function afficher(conteneur, params) {
   const disponibles = (categorie) => articles.filter((a) => {
     if (a.categorie !== categorie) return false;
     if (a.statut === 'archive') return false;
-    if (!options.tout && a.statut !== 'propre') return false;
+    if (!options.tout && !disponibilite(a, journal, reglages, aujourdhui).ok) return false;
     if (options.saison && (a.saisons || []).length && !a.saisons.includes(options.saison)) return false;
     return true;
   });
@@ -224,7 +227,7 @@ export async function afficher(conteneur, params) {
       h('button', { type: 'button', class: 'bouton secondaire', onclick: melanger }, icone('melanger', 20), 'Mélanger')),
     apercu,
     h('div', { class: 'puces' }, h('span', { class: 'aide', style: { alignSelf: 'center' } }, 'Saison :'), ...choixSaison.element.childNodes),
-    h('label', { class: 'case aide' }, tout, 'Montrer aussi les pièces au sale, prêtées ou à retoucher'),
+    h('label', { class: 'case aide' }, tout, 'Montrer aussi les pièces au sale, portées hier ou à laver'),
     zoneEmplacements,
     champ('Parfum', parfum),
     champ('Nom de la tenue', nom),

@@ -4,6 +4,7 @@ import { h, vider, icone, ouvrirPanneau, confirmer, toast, erreur, champ, saisie
 import { LIBELLES, euros, dateFr, montantChamp, lireNombre } from './format.js';
 import { LISTE_COULEURS, simplifier } from './dictionnaires.js';
 import { coutParPort, dernierPort } from './calculs.js';
+import { limiteLavage, portsDepuisLavage } from './suggestion.js';
 import { oublierPhoto } from './images.js';
 
 const ORDRE_CATEGORIES = Object.keys(LIBELLES.categorie);
@@ -75,7 +76,7 @@ export async function ouvrirFicheArticle(id) {
   const article = await db.lire('articles', id);
   if (!article) { toast('Vêtement introuvable.'); return null; }
   let nouvellePhoto = null;
-  const journal = await db.tous('journal');
+  const [journal, reglages] = await Promise.all([db.tous('journal'), db.reglages()]);
 
   const nom = saisie({ value: article.nom || '', placeholder: 'ex. Chemise oxford bleu ciel', required: true });
   const categorie = liste(Object.entries(LIBELLES.categorie), article.categorie);
@@ -90,6 +91,10 @@ export async function ouvrirFicheArticle(id) {
   const dateAchat = h('input', { type: 'date', value: article.dateAchat || '' });
   const magasin = saisie({ value: article.magasin || '' });
   const notes = h('textarea', { rows: 3 }, article.notes || '');
+  const limiteDefaut = limiteLavage({ ...article, portsAvantLavage: undefined }, reglages);
+  const lavage = saisie({ inputmode: 'numeric', value: typeof article.portsAvantLavage === 'number' ? String(article.portsAvantLavage) : '', placeholder: 'par défaut : ' + (limiteDefaut || 'jamais') });
+  const limite = limiteLavage(article, reglages);
+  const infoLavage = h('small', { class: 'aide' }, limite ? `Portée ${portsDepuisLavage(article, journal)} fois depuis le dernier lavage, au sale après ${limite} port${limite > 1 ? 's' : ''}. 0 = ne passe jamais au sale.` : 'Ne passe jamais au sale automatiquement. Mets un nombre pour l\'activer.');
   const couleurDetectee = h('small', { class: 'aide' });
 
   const photo = selecteurPhoto({
@@ -134,7 +139,10 @@ export async function ouvrirFicheArticle(id) {
       dateAchat: dateAchat.value || undefined,
       magasin: magasin.value.trim() || undefined,
       notes: notes.value.trim() || undefined,
+      portsAvantLavage: lavage.value.trim() === '' ? undefined : Math.max(0, Math.round(lireNombre(lavage.value) || 0)),
     };
+    // Redevenue propre : le compteur de ports repart de zéro
+    if (article.statut !== 'propre' && maj.statut === 'propre') maj.laveLe = new Date().toISOString();
     try {
       const ops = [];
       if (nouvellePhoto) {
@@ -200,6 +208,7 @@ export async function ouvrirFicheArticle(id) {
       h('div', { class: 'champ' }, h('span', { class: 'champ-label' }, 'Occasions'), occasions.element),
       h('div', { class: 'grille-champs' }, champ('Prix (€)', prix), champ('Date d\'achat', dateAchat)),
       champ('Magasin', magasin),
+      champ('Ports avant lavage', lavage, infoLavage),
       champ('Notes', notes),
       ...actions,
     ],

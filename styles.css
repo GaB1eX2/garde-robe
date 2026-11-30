@@ -612,3 +612,8 @@ pre.texte-brut { white-space: pre-wrap; font-size: 13px; background: var(--surfa
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* Tenue du jour */
+.carte-du-jour h2 { font-size: 20px; margin-bottom: 4px; }
+.carte-du-jour .mini-vignettes .vignette { width: 72px; }
+.ligne-lessive { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: .5px solid var(--separateur); }

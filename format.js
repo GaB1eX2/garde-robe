@@ -46,7 +46,7 @@ export function pluriel(n, mot, motPluriel = mot + 's') {
 }
 
 export const LIBELLES = {
-  categorie: { haut: 'Haut', bas: 'Bas', veste: 'Veste', chaussures: 'Chaussures', accessoire: 'Accessoire', 'sous-vetement': 'Sous-vêtement', autre: 'Autre' },
+  categorie: { haut: 'Haut', bas: 'Bas', veste: 'Veste', chaussures: 'Chaussures', chaussettes: 'Chaussettes', accessoire: 'Accessoire', autre: 'Autre' },
   statut: { propre: 'Propre', 'au-sale': 'Au sale', prete: 'Prêté', 'a-retoucher': 'À retoucher', archive: 'Archivé' },
   saison: { printemps: 'Printemps', ete: 'Été', automne: 'Automne', hiver: 'Hiver' },
   occasion: { quotidien: 'Quotidien', travail: 'Travail', soiree: 'Soirée', sport: 'Sport', ceremonie: 'Cérémonie' },
